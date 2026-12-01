@@ -507,14 +507,15 @@ function Editor(
     if (update(p, history)) viewportBatch.current = { id: p.id, time: now };
   }
   const fit = useCallback((id: string, height: number) => {
-    const current = live.current, next = fitPrimitiveHeight(current, id, height);
-    if (next === current) return;
-    try {
-      const valid = parsePrimitiveScene(next);
-      live.current = valid;
-      setScene(valid);
-    } catch { /* Keep a valid layout when near the scene bounds. */ }
-  }, [setScene]);
+    let fitted: PrimitiveScene | undefined;
+    const saved = setScene((current) => {
+      // A queued ResizeObserver notification can arrive after changing documents.
+      if (current.id !== scene.id) return current;
+      fitted = fitPrimitiveHeight(current, id, height);
+      return fitted;
+    });
+    if (saved && fitted) live.current = fitted;
+  }, [scene.id, setScene]);
   const variable = useCallback((name: string, value: number) => {
     const current = live.current;
     try {

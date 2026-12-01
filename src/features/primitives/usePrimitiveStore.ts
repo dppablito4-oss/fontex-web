@@ -189,6 +189,7 @@ export function usePrimitiveStore(owner: string) {
       s.id === current.current.activeId
     )!;
     const updated = typeof change === "function" ? change(old) : change;
+    if (updated === old) return false;
     let scene: PrimitiveScene;
     try {
       scene = parsePrimitiveScene({
