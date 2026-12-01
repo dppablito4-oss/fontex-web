@@ -6,7 +6,9 @@ import {
   type PrimitiveScene,
 } from "./schema.ts";
 import { organizePrimitiveScene } from "./layout.ts";
+import { classModelScene, classTopics } from "./class-model.ts";
 export const templates = [
+  ...classTopics.map((topic) => ({ id: "clase-" + topic.id, name: topic.title, group: "Clase modelo" })),
   { id: "practice-line", name: "Practicar: construir una recta", group: "Práctica guiada" },
   { id: "practice-fractions", name: "Practicar: denominador de una fracción", group: "Práctica guiada" },
   { id: "practice-table", name: "Practicar: completar una tabla", group: "Práctica guiada" },
@@ -77,6 +79,8 @@ export const templates = [
   { id: "units", name: "Medidas y conversiones", group: "Aritmética" },
 ];
 export function templateScene(id: string): PrimitiveScene {
+  const classTopic = classTopics.find((topic) => id === "clase-" + topic.id);
+  if (classTopic) return classModelScene(classTopic);
   if (!templates.some((t) => t.id === id)) {
     throw new Error("Plantilla no disponible.");
   }

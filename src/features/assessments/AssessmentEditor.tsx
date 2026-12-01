@@ -2,7 +2,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
-import { assessmentSections, universityTechnicalCount } from "./assessment-score";
+import { assessmentSections, universityQuestionCount, universityTechnicalCount } from "./assessment-score";
 import type { AssessmentTemplate } from "./assessment-templates";
 import { type AssessmentKind, createAssessment, questionKindLabel, type QuestionKind } from "./service";
 
@@ -28,6 +28,7 @@ export function AssessmentEditor({ template, onPublished, onCancel }: {
   onCancel: () => void;
 }) {
   const graded = template?.questions.some((question) => question.correct_option !== undefined) ?? false;
+  const showLegacySections = graded && template?.questions.length === universityQuestionCount && template.kind === "pretest";
   const [title, setTitle] = useState(template?.title ?? "");
   const [kind, setKind] = useState<AssessmentKind>(template?.kind ?? "pretest");
   const [description, setDescription] = useState(template?.description ?? "");
@@ -90,7 +91,7 @@ export function AssessmentEditor({ template, onPublished, onCancel }: {
   return <Card className="space-y-5 p-4 sm:p-6">
     <h3 className="text-lg font-semibold">{template ? `Revisar ${template.title}` : "Nueva evaluación"}</h3>
     {template && <p className="text-sm text-muted-foreground">{graded
-      ? "Diez situaciones para analizar. Puedes editar las preguntas, las alternativas y la respuesta correcta antes de publicar. Cada acierto vale un punto."
+      ? "Edita las preguntas y sus claves antes de publicar. La nota se calcula en escala de 0 a 20."
       : "12 preguntas editables de aritmética, álgebra, geometría y datos."}</p>}
     <form className="space-y-4" onSubmit={(event) => void submit(event)}>
       <fieldset className="space-y-4" disabled={pending}>
@@ -99,8 +100,8 @@ export function AssessmentEditor({ template, onPublished, onCancel }: {
             <input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} />
           </label>
           <label className="form-field"><span>Tipo</span>
-            <select disabled={graded} value={kind} onChange={(event) => setKind(event.target.value === "survey" ? "survey" : "pretest")}>
-              <option value="pretest">Pretest</option><option value="survey">Encuesta</option>
+            <select disabled={graded} value={kind} onChange={(event) => setKind(event.target.value as AssessmentKind)}>
+              <option value="pretest">Pretest</option><option value="posttest">Postest</option><option value="survey">Encuesta</option>
             </select>
           </label>
         </div>
@@ -108,7 +109,7 @@ export function AssessmentEditor({ template, onPublished, onCancel }: {
           <textarea rows={3} maxLength={600} value={description} onChange={(event) => setDescription(event.target.value)} />
         </label>
         {questions.map((question, index) => <section key={question.id} aria-label={`Pregunta ${index + 1}`} className="space-y-4 rounded-xl border border-border bg-subtle/40 p-4 sm:p-5">
-          {graded && (index === 0 || index === universityTechnicalCount) && <h4 className="font-semibold">
+          {showLegacySections && (index === 0 || index === universityTechnicalCount) && <h4 className="font-semibold">
             {index === 0 ? `${assessmentSections[0]} · 60 %` : `${assessmentSections[1]} · 40 %`}
           </h4>}
           <label className="form-field"><span>Pregunta {index + 1}</span>

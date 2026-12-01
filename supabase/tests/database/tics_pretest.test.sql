@@ -35,8 +35,9 @@ select extensions.is((select count(*)::integer from fontex_assessments.forms whe
 set local role authenticated;
 
 select extensions.throws_ok($$select public.admin_create_assessment(
-  gen_random_uuid(), 'Inválida', 'pretest', '', current_setting('test.tics_questions')::jsonb - 0, 0
-)$$, '22023', 'assessment_invalid_form', 'scored publication requires ten questions');
+  gen_random_uuid(), 'Inválida', 'pretest', '', jsonb_set(current_setting('test.tics_questions')::jsonb, '{0}',
+    (current_setting('test.tics_questions')::jsonb->0) - 'correct_option'), 0
+)$$, '22023', 'assessment_invalid_form', 'scored publication requires a key for every question');
 
 select extensions.is(public.admin_create_assessment(
   current_setting('test.tics_form')::uuid, 'Pretest TICs 1', 'pretest', '',

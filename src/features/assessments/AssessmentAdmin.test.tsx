@@ -16,6 +16,7 @@ describe("plantilla de pretest en Administración", () => {
 
   it("carga 12 preguntas editables y publica solo al enviar el formulario", async () => {
     render(<AssessmentAdmin />);
+    fireEvent.click(screen.getByText("Más plantillas"));
     fireEvent.click(screen.getByRole("button", { name: "Cargar pretest de Matemática" }));
 
     expect(screen.getByRole("textbox", { name: "Título" })).toHaveValue("Pretest de Matemática – Secundaria");
@@ -49,6 +50,7 @@ describe("plantilla de pretest en Administración", () => {
       })),
     });
     render(<AssessmentAdmin />);
+    fireEvent.click(screen.getByText("Más plantillas"));
     fireEvent.click(screen.getByRole("button", { name: "Cargar pretest universitario de Fontex" }));
     expect(await screen.findByText("Análisis de situaciones · 60 %")).toBeInTheDocument();
     expect(screen.getByText("Uso educativo · 40 %")).toBeInTheDocument();
@@ -70,6 +72,7 @@ describe("plantilla de pretest en Administración", () => {
       })),
     });
     render(<AssessmentAdmin />);
+    fireEvent.click(screen.getByText("Más plantillas"));
     fireEvent.click(screen.getByRole("button", { name: "Cargar Pretest TICs 1" }));
     expect(await screen.findByRole("heading", { name: "Revisar Pretest TICs 1" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Título" })).toHaveValue("Pretest TICs 1");
@@ -90,6 +93,7 @@ describe("plantilla de pretest en Administración", () => {
   it("informa si falla la carga y permite reintentar", async () => {
     vi.mocked(loadTicsPretest).mockRejectedValue(new Error("No se pudo cargar Pretest TICs 1."));
     render(<AssessmentAdmin />);
+    fireEvent.click(screen.getByText("Más plantillas"));
     fireEvent.click(screen.getByRole("button", { name: "Cargar Pretest TICs 1" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo cargar Pretest TICs 1.");
     expect(screen.getByRole("button", { name: "Cargar Pretest TICs 1" })).toBeEnabled();

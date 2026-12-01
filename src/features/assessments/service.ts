@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { supabase } from "../../lib/supabase/client";
-import { universityQuestionCount } from "./assessment-score";
 
-const kind = z.enum(["survey", "pretest"]);
+const kind = z.enum(["survey", "pretest", "posttest"]);
 const questionKind = z.enum(["text", "choice", "multiple"]);
 const question = z.object({
   position: z.number().int().positive(),
@@ -10,15 +9,16 @@ const question = z.object({
   kind: questionKind,
   options: z.array(z.string()),
 });
-const score = z.number().int().min(0).max(universityQuestionCount);
+const score = z.number().int().min(0).max(30);
+const scoreMax = score.positive();
 const gradedTemplate = z.object({
   title: z.string(),
-  kind: z.literal("pretest"),
+  kind: z.enum(["pretest", "posttest"]),
   description: z.string(),
   questions: z.array(question.omit({ position: true }).extend({
     kind: z.literal("choice"),
     correct_option: z.string(),
-  })).length(universityQuestionCount),
+  })).min(1).max(30),
 });
 const publicForm = z.object({
   title: z.string(),
@@ -31,11 +31,13 @@ const summary = publicForm.pick({ title: true, kind: true, is_open: true }).exte
   id: z.uuid(),
   created_at: z.string(),
 });
+const duration = z.number().int().nonnegative().nullable();
 const accessCode = z.object({
   code: z.string(),
   student_name: z.string().nullable(),
   submitted_at: z.string().nullable(),
   score: score.nullish(),
+  durations_ms: z.array(duration).nullish(),
 });
 const detail = publicForm.extend({
   id: z.uuid(),
@@ -43,10 +45,12 @@ const detail = publicForm.extend({
   created_at: z.string(),
   codes: z.array(accessCode),
   graded: z.boolean().optional(),
+  score_max: scoreMax.nullish(),
+  question_results: z.array(z.object({ correct: z.number().nonnegative(), answered: z.number().nonnegative() })).nullish(),
 });
 const browserAssessment = z.discriminatedUnion("state", [
-  publicForm.omit({ is_open: true }).extend({ state: z.literal("open"), question_version: z.number().int().positive(), graded: z.boolean().optional() }),
-  z.object({ state: z.literal("submitted"), title: z.string().optional(), score: score.nullish() }),
+  publicForm.omit({ is_open: true }).extend({ state: z.literal("open"), questions: z.array(question).min(1).max(30), question_version: z.number().int().positive(), graded: z.boolean().optional(), timed: z.boolean().optional() }),
+  z.object({ state: z.literal("submitted"), title: z.string().optional(), score: score.nullish(), score_max: scoreMax.nullish() }),
   z.object({ state: z.literal("closed"), title: z.string().optional() }),
 ]);
 const answerList = z.array(z.object({ code: z.string(), answers: z.array(z.string()) }));
@@ -61,7 +65,7 @@ export type AssessmentSummary = z.infer<typeof summary>;
 export type AssessmentDetail = z.infer<typeof detail>;
 export type AssessmentCode = z.infer<typeof accessCode>;
 
-export const assessmentKindLabel: Record<AssessmentKind, string> = { survey: "Encuesta", pretest: "Pretest" };
+export const assessmentKindLabel: Record<AssessmentKind, string> = { survey: "Encuesta", pretest: "Pretest", posttest: "Postest" };
 export const questionKindLabel: Record<QuestionKind, string> = {
   text: "Respuesta libre", choice: "Selección única", multiple: "Selección múltiple",
 };
@@ -96,6 +100,12 @@ export async function loadUniversityPretest() {
 export async function loadTicsPretest() {
   const { data, error } = await client().rpc("admin_get_tics_pretest");
   if (error) throw adminError(error.code, "No se pudo cargar Pretest TICs 1.");
+  return gradedTemplate.parse(data);
+}
+
+export async function loadClassAssessment(topic: string, phase: "pretest" | "posttest") {
+  const { data, error } = await client().rpc("admin_get_class_assessment", { p_topic: topic, p_phase: phase });
+  if (error) throw adminError(error.code, "No se pudo cargar la evaluación de la clase.");
   return gradedTemplate.parse(data);
 }
 
@@ -163,13 +173,15 @@ export async function loadBrowserAssessment(token: string, browserId: string) {
 }
 
 export async function submitBrowserAssessment(
-  token: string, browserId: string, name: string, questionVersion: number, answers: StudentAnswer[],
+  token: string, browserId: string, name: string, questionVersion: number, answers: StudentAnswer[], durationsMs?: number[],
 ) {
-  const { data, error } = await client().rpc("submit_browser_assessment", {
-    p_token: token, p_browser: browserId, p_name: name, p_question_version: questionVersion, p_answers: answers,
-  });
+  const args = { p_token: token, p_browser: browserId, p_name: name, p_question_version: questionVersion, p_answers: answers };
+  const { data, error } = durationsMs
+    ? await client().rpc("submit_timed_browser_assessment", { ...args, p_durations_ms: durationsMs })
+    : await client().rpc("submit_browser_assessment", args);
   if (error) {
     if (error.message === "assessment_invalid_answers") throw Error("Revisa que todas tus respuestas sean válidas.");
+    if (error.message === "assessment_invalid_durations") throw Error("No se pudieron registrar los tiempos de esta evaluación.");
     if (error.message === "assessment_invalid_submission") throw Error("Escribe tu nombre para enviar las respuestas.");
     throw Error("No pudimos confirmar el envío. Conserva tus respuestas y vuelve a intentar.");
   }

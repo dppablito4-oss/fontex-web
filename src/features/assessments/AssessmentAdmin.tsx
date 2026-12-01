@@ -1,15 +1,20 @@
-import { ClipboardCopy, FileSpreadsheet, Plus, Printer, QrCode, RefreshCw, Trash2 } from "lucide-react";
+import { BookOpen, ClipboardCopy, FileSpreadsheet, Plus, Printer, QrCode, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
+import { classTopics } from "../../core/primitives/class-model";
+import { AssessmentComparison } from "./AssessmentComparison";
 import { AssessmentEditor } from "./AssessmentEditor";
 import { type AssessmentTemplate, secondaryMathPretest } from "./assessment-templates";
 import { AssessmentScore } from "./AssessmentScore";
 import { AssessmentSheet } from "./AssessmentPrint";
+import { AssessmentTimingResults } from "./AssessmentTimingResults";
+import { formatDuration, medianDuration, totalDuration } from "./assessment-time";
+import { gradeOutOfTwenty, universityQuestionCount } from "./assessment-score";
 import {
   type AssessmentCode, type AssessmentDetail, type AssessmentSummary, assessmentAnswerBatch,
   assessmentKindLabel, assessmentPageSize, deleteAssessment, deleteAssessmentQuestion, deliveryDate, getAssessment,
-  getAssessmentAnswers, listAssessments, loadTicsPretest, loadUniversityPretest, questionKindLabel, setAssessmentOpen,
+  getAssessmentAnswers, listAssessments, loadClassAssessment, loadTicsPretest, loadUniversityPretest, questionKindLabel, setAssessmentOpen,
 } from "./service";
 
 function errorText(error: unknown, fallback: string) {
@@ -63,24 +68,53 @@ export function AssessmentAdmin() {
   }
 
   return <section className="space-y-6">
-    <div className="flex flex-wrap items-start justify-between gap-4">
+    <header className="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h2 className="text-xl font-semibold">Encuestas y pretest</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Crea un formulario, comparte su QR y revisa las entregas.</p>
+        <h2 className="text-2xl font-semibold">Evaluaciones</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Publica por enlace o QR y consulta las notas y los tiempos por pregunta.</p>
       </div>
-      {!editor && <div className="flex flex-wrap gap-2">
-        <Button disabled={templateBusy} onClick={() => { setTemplateError(""); setEditor("blank"); setSelected(null); }}><Plus className="size-4" aria-hidden /> Nueva evaluación</Button>
-        <Button disabled={templateBusy} onClick={() => void openTemplate(loadTicsPretest)}>
-          {templateBusy ? "Cargando plantilla…" : "Cargar Pretest TICs 1"}
-        </Button>
-        <Button disabled={templateBusy} variant="secondary" onClick={() => void openTemplate(loadUniversityPretest)}>
-          {templateBusy ? "Cargando plantilla…" : "Cargar pretest universitario de Fontex"}
-        </Button>
-        <Button disabled={templateBusy} variant="secondary" onClick={() => { setTemplateError(""); setEditor(secondaryMathPretest); setSelected(null); }}>
-          Cargar pretest de Matemática
-        </Button>
-      </div>}
-    </div>
+      {!editor && <Button disabled={templateBusy} onClick={() => { setTemplateError(""); setEditor("blank"); setSelected(null); }}>
+        <Plus className="size-4" aria-hidden /> Nueva evaluación
+      </Button>}
+    </header>
+    {!editor && !selected && <>
+      <Card className="space-y-4 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-semibold">Clases modelo</h3>
+            <p className="text-sm text-muted-foreground">Cada tema tiene una práctica en el lienzo y dos pruebas de seis preguntas.</p>
+          </div>
+          <Button variant="secondary" size="sm" asChild><a href="#/clase-modelo">Ver todas las clases</a></Button>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          {classTopics.map((topic) => <section key={topic.id} className="space-y-3 rounded-xl border border-border bg-subtle/40 p-4">
+            <div>
+              <h4 className="font-semibold">{topic.title}</h4>
+              <p className="mt-1 text-sm text-muted-foreground">{topic.skill}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" size="sm" disabled={templateBusy} aria-label={`Cargar pretest de ${topic.title}`}
+                onClick={() => void openTemplate(() => loadClassAssessment(topic.id, "pretest"))}>Pretest</Button>
+              <Button variant="secondary" size="sm" disabled={templateBusy} aria-label={`Cargar postest de ${topic.title}`}
+                onClick={() => void openTemplate(() => loadClassAssessment(topic.id, "posttest"))}>Postest</Button>
+              <Button variant="ghost" size="sm" asChild><a href={`#/clase-modelo/${topic.id}`} target="_blank" rel="noreferrer"
+                aria-label={`Abrir el lienzo de ${topic.title}`}><BookOpen className="size-4" aria-hidden /> Lienzo</a></Button>
+            </div>
+          </section>)}
+        </div>
+        {templateBusy && <p className="text-sm text-muted-foreground" role="status">Cargando plantilla…</p>}
+      </Card>
+      <details className="rounded-xl border border-border p-4">
+        <summary className="cursor-pointer font-semibold">Más plantillas</summary>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button disabled={templateBusy} variant="secondary" onClick={() => void openTemplate(loadTicsPretest)}>Cargar Pretest TICs 1</Button>
+          <Button disabled={templateBusy} variant="secondary" onClick={() => void openTemplate(loadUniversityPretest)}>Cargar pretest universitario de Fontex</Button>
+          <Button disabled={templateBusy} variant="secondary" onClick={() => { setTemplateError(""); setEditor(secondaryMathPretest); setSelected(null); }}>
+            Cargar pretest de Matemática
+          </Button>
+        </div>
+      </details>
+    </>}
     {templateError && <p className="text-error" role="alert">{templateError}</p>}
     {editor && <AssessmentEditor template={editor === "blank" ? undefined : editor}
       onCancel={() => setEditor(null)} onPublished={(id) => {
@@ -88,7 +122,7 @@ export function AssessmentAdmin() {
         setSelected(id);
         reload(0);
       }} />}
-    {!editor && selected && <AssessmentResults key={selected} id={selected} onChanged={() => reload()} onDeleted={() => {
+    {!editor && selected && <AssessmentResults key={selected} id={selected} onBack={() => setSelected(null)} onChanged={() => reload()} onDeleted={() => {
       setSelected(null);
       reload(0);
     }} />}
@@ -118,7 +152,7 @@ export function AssessmentAdmin() {
   </section>;
 }
 
-function AssessmentResults({ id, onChanged, onDeleted }: { id: string; onChanged: () => void; onDeleted: () => void }) {
+function AssessmentResults({ id, onBack, onChanged, onDeleted }: { id: string; onBack: () => void; onChanged: () => void; onDeleted: () => void }) {
   const [form, setForm] = useState<AssessmentDetail | null>(null);
   const [qr, setQr] = useState("");
   const [qrError, setQrError] = useState("");
@@ -130,6 +164,12 @@ function AssessmentResults({ id, onChanged, onDeleted }: { id: string; onChanged
   const [message, setMessage] = useState("");
   const link = form ? `${window.location.origin}${window.location.pathname}#/evaluacion/${form.token}` : "";
   const completed = form?.codes.filter((item) => item.submitted_at !== null) ?? [];
+  const grades = completed.flatMap(({ score }) => score == null ? [] : [gradeOutOfTwenty(score, form?.score_max ?? universityQuestionCount)]);
+  const times = completed.flatMap(({ durations_ms }) => {
+    const time = totalDuration(durations_ms);
+    return time === null ? [] : [time];
+  }).sort((first, second) => first - second);
+  const median = medianDuration(times);
 
   useEffect(() => {
     let active = true;
@@ -263,6 +303,7 @@ function AssessmentResults({ id, onChanged, onDeleted }: { id: string; onChanged
   }
 
   return <Card className="space-y-6 p-4 sm:p-6">
+    <Button variant="ghost" size="sm" onClick={onBack}>← Todas las evaluaciones</Button>
     {!form && loading && <p role="status">Cargando evaluación…</p>}
     {error && <p className="text-error" role="alert">{error}</p>}
     {!form && !loading && <Button variant="secondary" onClick={reload}>Reintentar</Button>}
@@ -284,6 +325,16 @@ function AssessmentResults({ id, onChanged, onDeleted }: { id: string; onChanged
         </Button>
       </div>
       {message && <p className="text-success" role="status">{message}</p>}
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          ["Entregas", completed.length],
+          ["Con tiempo", times.length],
+          ["Nota promedio", grades.length ? `${(grades.reduce((sum, item) => sum + item, 0) / grades.length).toLocaleString("es-PE", { maximumFractionDigits: 2 })}/20` : "—"],
+          ["Mediana del tiempo total", median === null ? "—" : formatDuration(median)],
+        ].map(([label, value]) => <div className="rounded-xl bg-subtle/60 p-3" key={label}>
+          <dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
+        </div>)}
+      </dl>
       <section className="grid items-start gap-4 rounded-xl border border-border bg-subtle/40 p-4 sm:grid-cols-[auto_1fr] sm:p-5" aria-label="Compartir evaluación">
         {qr && <img className="size-36 rounded-lg bg-white" src={qr} alt="QR del enlace para responder esta evaluación" width={144} height={144} />}
         <div className="min-w-0 space-y-3">
@@ -319,9 +370,11 @@ function AssessmentResults({ id, onChanged, onDeleted }: { id: string; onChanged
             </Button>
           </li>)}
         </ol>
-        {form.graded && <p className="text-xs text-muted-foreground">El pretest calificado conserva las diez preguntas para que los puntajes sean comparables.</p>}
+        {form.graded && <p className="text-xs text-muted-foreground">Las evaluaciones calificadas conservan sus preguntas para mantener la misma escala.</p>}
         {form.questions.length === 1 && <p className="text-xs text-muted-foreground">La evaluación debe conservar una pregunta.</p>}
       </details>
+      <AssessmentTimingResults form={form} deliveries={completed} />
+      {form.kind === "posttest" && <AssessmentComparison posttest={form} />}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="font-semibold">Entregas de estudiantes</h4>
@@ -341,15 +394,19 @@ function AssessmentResults({ id, onChanged, onDeleted }: { id: string; onChanged
             <table className="w-full text-left text-sm">
               <thead><tr className="border-b border-border">
                 <th scope="col" className="p-2">Estudiante</th>
-                <th scope="col" className="p-2">Entrega</th>{form.graded && <th scope="col" className="p-2">Resultado</th>}<th scope="col" className="p-2">Ficha</th>
+                <th scope="col" className="p-2">Entrega</th>{form.graded && <th scope="col" className="p-2">Nota</th>}{form.kind !== "survey" && <th scope="col" className="p-2">Tiempo total</th>}<th scope="col" className="p-2">Ficha</th>
               </tr></thead>
-              <tbody>{completed.map((entry) => <tr key={entry.code} className="border-b border-border">
+              <tbody>{completed.map((entry) => {
+                const total = totalDuration(entry.durations_ms);
+                return <tr key={entry.code} className="border-b border-border">
                 <td className="p-2">{entry.student_name}</td>
                 <td className="p-2">{entry.submitted_at && deliveryDate(entry.submitted_at)}</td>
-                {form.graded && <td className="p-2">{entry.score != null && <AssessmentScore score={entry.score} />}</td>}
+                {form.graded && <td className="p-2">{entry.score != null && <AssessmentScore score={entry.score} total={form.score_max ?? undefined} />}</td>}
+                {form.kind !== "survey" && <td className="whitespace-nowrap p-2 tabular-nums">{total === null ? "—" : formatDuration(total)}</td>}
                 <td className="p-2"><Button size="sm" variant="ghost" disabled={action !== null}
                   aria-label={`Ver ficha de ${entry.student_name}`} onClick={() => void showSheet(entry)}>Ver ficha</Button></td>
-              </tr>)}</tbody>
+              </tr>;
+              })}</tbody>
             </table>
           </div>}
       </section>

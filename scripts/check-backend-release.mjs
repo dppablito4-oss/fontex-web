@@ -34,6 +34,17 @@ const learning = await fetch(`${base}/rest/v1/rpc/class_learning_contract`, {
   method:"POST",headers:{apikey:key,"Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(10000),
 });
 if (!learning.ok || await learning.json() !== "classroom-learning-v092") throw Error("Falta la migración de actividades de aula v0.9.2.");
+const timedAssessment = await fetch(`${base}/rest/v1/rpc/submit_timed_browser_assessment`, {
+  method: "POST", headers: { apikey: key, "Content-Type": "application/json" },
+  body: JSON.stringify({
+    p_token: null, p_browser: "00000000-0000-4000-8000-000000000000", p_name: "Fontex release check",
+    p_question_version: 1, p_answers: [], p_durations_ms: [],
+  }),
+  signal: AbortSignal.timeout(10000),
+});
+if (!timedAssessment.ok || await timedAssessment.json() !== "closed") {
+  throw Error("Falta la migración de evaluaciones cronometradas de Fontex 1.1.0.");
+}
 for (const endpoint of ["studio-agent", "scene-agent", "tutor-chat", "practice-tutor", "document-upload", "document-delete", "document-process", "document-search", "classroom-api", "classroom-agent", "account-admin"]) {
   const preflight = await fetch(`${base}/functions/v1/${endpoint}`, {
     method: "OPTIONS", headers: { Origin: "https://fontex-release-check.invalid", "Access-Control-Request-Method": "POST" },

@@ -263,7 +263,7 @@ function CreditAdministration() {
   );
 }
 const adminSections = [
-  { id: "assessments", label: "Encuestas y pretest", icon: ClipboardList },
+  { id: "assessments", label: "Evaluaciones", icon: ClipboardList },
   { id: "accounts", label: "Cuentas y créditos", icon: Users },
   { id: "tools", label: "Herramientas", icon: Settings2 },
 ] as const;

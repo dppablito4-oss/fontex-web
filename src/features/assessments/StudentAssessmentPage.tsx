@@ -3,6 +3,9 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { AssessmentScore } from "./AssessmentScore";
+import { AssessmentQuestionField } from "./AssessmentQuestionField";
+import { TimedAssessment } from "./TimedAssessment";
+import { clearAssessmentDraft } from "./timed-assessment-draft";
 import { AssessmentTimer } from "./AssessmentTimer";
 import { assessmentSections, universityTechnicalCount } from "./assessment-score";
 import {
@@ -47,7 +50,7 @@ export function StudentAssessmentPage({ token }: { token: string }) {
       if (!active) return { state: "closed" };
       browserId.current = id;
       const result = await loadBrowserAssessment(token, id);
-      if (active && result.state === "open" && result.kind === "pretest") {
+      if (active && result.state === "open" && result.kind === "pretest" && !result.timed) {
         const start = await storedValue(`fontex-assessment-start-v1:${token}`,
           (value) => Number.isSafeInteger(Number(value)) && Number(value) > 0,
           () => String(Date.now()));
@@ -56,7 +59,10 @@ export function StudentAssessmentPage({ token }: { token: string }) {
       return result;
     }
     void load().then((result) => {
-      if (active) setForm(result);
+      if (active) {
+        if (result.state === "submitted") clearAssessmentDraft(token);
+        setForm(result);
+      }
     }).catch((failure: unknown) => {
       if (active) setLoadError(failure instanceof Error ? failure.message : "No se pudo abrir el formulario.");
     }).finally(() => {
@@ -71,20 +77,9 @@ export function StudentAssessmentPage({ token }: { token: string }) {
     setAttempt((current) => current + 1);
   }
 
-  function toggleChoice(position: number, option: string) {
-    setAnswers((current) => {
-      const answer = current[position];
-      const selected = Array.isArray(answer) ? answer : [];
-      return {
-        ...current,
-        [position]: selected.includes(option) ? selected.filter((item) => item !== option) : [...selected, option],
-      };
-    });
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (form?.state !== "open" || !browserId.current || submitting.current) return;
+    if (form?.state !== "open") return;
     const values = form.questions.map((question) => {
       const value = answers[question.position];
       return typeof value === "string" ? value.trim() : value ?? [];
@@ -94,14 +89,19 @@ export function StudentAssessmentPage({ token }: { token: string }) {
       setError(incomplete === -1 ? "Escribe tu nombre y apellidos." : `Completa la pregunta ${incomplete + 1}.`);
       return;
     }
+    void deliver(name.trim(), values);
+  }
 
+  async function deliver(student: string, values: StudentAnswer[], durations?: number[]) {
+    if (form?.state !== "open" || !browserId.current || submitting.current) return;
     submitting.current = true;
     setPending(true);
     setError("");
     try {
       const id = browserId.current;
-      const state = await submitBrowserAssessment(token, id, name.trim(), form.question_version, values);
+      const state = await submitBrowserAssessment(token, id, student, form.question_version, values, durations);
       setAnswers({});
+      clearAssessmentDraft(token);
       if (state === "changed") {
         setError("Las preguntas se actualizaron. Revisa el formulario y responde la versión nueva.");
         reload();
@@ -145,10 +145,16 @@ export function StudentAssessmentPage({ token }: { token: string }) {
           <p className="text-muted-foreground">
             {form.state === "submitted" ? "Tus respuestas ya están registradas." : "La evaluación cerró o el enlace ya venció."}
           </p>
-          {form.state === "submitted" && form.score != null && <AssessmentScore score={form.score} />}
+          {form.state === "submitted" && form.score != null && <AssessmentScore score={form.score} total={form.score_max ?? undefined} />}
         </Card>
       )}
-      {open && <form onSubmit={(event) => void submit(event)} className="space-y-4">
+      {open && form.timed && <>
+        {error.startsWith("Las preguntas se actualizaron") && <p role="status" className="text-muted-foreground">{error}</p>}
+        <TimedAssessment key={`${token}:${form.question_version}`} token={token} version={form.question_version}
+          questions={form.questions} pending={pending} error={error.startsWith("Las preguntas se actualizaron") ? "" : error}
+          onSubmit={(student, values, durations) => void deliver(student, values, durations)} />
+      </>}
+      {open && !form.timed && <form onSubmit={(event) => void submit(event)} className="space-y-4">
         <Card className="space-y-3 p-5">
           <label className="form-field">
             <span>Nombres y apellidos</span>
@@ -158,35 +164,13 @@ export function StudentAssessmentPage({ token }: { token: string }) {
           <p className="text-sm text-muted-foreground">Puedes enviar una sola vez desde este navegador.</p>
         </Card>
         {error && <p className="text-error" role="alert">{error}</p>}
-        {form.questions.map((question, index) => {
-          const answer = answers[question.position];
-          const multiple = question.kind === "multiple";
-          return <div className="space-y-3" key={question.position}>
-            {form.graded && (index === 0 || index === universityTechnicalCount) && <h2 className="text-lg font-semibold">
-              {assessmentSections[index === 0 ? 0 : 1]}
-            </h2>}
-            <Card className="p-5">
-            {question.kind !== "text" ? <fieldset disabled={pending} className="space-y-3">
-              <legend className="mb-3 font-semibold">{index + 1}. {question.prompt}</legend>
-              {multiple && <p className="text-sm text-muted-foreground">Marca todas las alternativas que correspondan.</p>}
-              {question.options.map((option) => (
-                <label key={option} className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3">
-                  <input type={multiple ? "checkbox" : "radio"} className="mt-1" name={`question-${question.position}`} required={!multiple}
-                    checked={multiple ? Array.isArray(answer) && answer.includes(option) : answer === option}
-                    onChange={() => multiple
-                      ? toggleChoice(question.position, option)
-                      : setAnswers((current) => ({ ...current, [question.position]: option }))} />
-                  <span className="min-w-0 break-words">{option}</span>
-                </label>
-              ))}
-            </fieldset> : <label className="form-field">
-              <span>{index + 1}. {question.prompt}</span>
-              <textarea rows={4} maxLength={800} required disabled={pending} value={typeof answer === "string" ? answer : ""}
-                onChange={(event) => setAnswers((current) => ({ ...current, [question.position]: event.target.value }))} />
-            </label>}
-            </Card>
-          </div>;
-        })}
+        {form.questions.map((question, index) => <div className="space-y-3" key={question.position}>
+          {form.graded && (index === 0 || index === universityTechnicalCount) && <h2 className="text-lg font-semibold">
+            {assessmentSections[index === 0 ? 0 : 1]}
+          </h2>}
+          <AssessmentQuestionField question={question} index={index} answer={answers[question.position]} disabled={pending}
+            onAnswer={(value) => setAnswers((current) => ({ ...current, [question.position]: value }))} />
+        </div>)}
         <Button disabled={pending} type="submit">{pending ? "Enviando…" : "Enviar respuestas"}</Button>
       </form>}
     </main>
