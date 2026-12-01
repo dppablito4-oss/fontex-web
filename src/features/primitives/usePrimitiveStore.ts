@@ -14,7 +14,7 @@ type Collection = {
 };
 type Ack = Record<string, { revision: number; hash: string }>;
 const cacheKey = (owner: string) => `fontex-primitives-v2:${owner}`;
-function initial(owner: string): Collection {
+function initial(owner: string) {
   // These caches belonged to the retired test editor. Auth and current scenes are untouched.
   try {
     for (const key of Object.keys(localStorage)) {
@@ -24,29 +24,67 @@ function initial(owner: string): Collection {
       ) localStorage.removeItem(key);
     }
   } catch { /* Read-only browser storage. */ }
-  const scenes: PrimitiveScene[] = [];
-  let activeId = "";
-  try {
-    const raw = JSON.parse(localStorage.getItem(cacheKey(owner)) ?? "null") as
-      | Collection
-      | null;
-    if (raw && Array.isArray(raw.scenes)) {
-      for (const value of raw.scenes) {
-        try {
-          const scene = parsePrimitiveScene(value);
-          if (!scenes.some((s) => s.id === scene.id)) scenes.push(scene);
-        } catch { /* One invalid record does not hide valid scenes. */ }
-      }
-      activeId = raw.activeId;
-    }
-  } catch { /* Cloud recovery remains available. */ }
-  const fresh = !scenes.length;
-  if (fresh) scenes.push(newPrimitiveScene());
-  return {
-    scenes,
-    fresh,
-    activeId: scenes.some((s) => s.id === activeId) ? activeId : scenes[0]!.id,
+  let raw: string | null = null;
+  try { raw = localStorage.getItem(cacheKey(owner)); } catch { /* Storage unavailable. */ }
+  const cached = readCollection(raw);
+  const collection = cached ?? {
+    activeId: "",
+    scenes: [newPrimitiveScene()],
+    fresh: true,
   };
+  if (!collection.activeId) collection.activeId = collection.scenes[0]!.id;
+  return { raw, collection };
+}
+
+function readCollection(raw: string | null): Collection | null {
+  if (raw === null) return null;
+  try {
+    const value = JSON.parse(raw) as Collection | null;
+    if (!value || !Array.isArray(value.scenes)) return null;
+    const scenes: PrimitiveScene[] = [];
+    for (const entry of value.scenes) {
+      try {
+        const scene = parsePrimitiveScene(entry);
+        if (!scenes.some((item) => item.id === scene.id)) scenes.push(scene);
+      } catch { /* One invalid record does not hide valid scenes. */ }
+    }
+    if (!scenes.length) return null;
+    return { scenes, activeId: scenes.some((scene) => scene.id === value.activeId) ? value.activeId : scenes[0]!.id };
+  } catch { return null; }
+}
+
+function mergeLocalCollection(base: Collection, edited: Collection, stored: Collection | null) {
+  const scenes = new Map(stored?.scenes.map((scene) => [scene.id, scene]));
+  const updates = new Map(edited.scenes.map((scene) => [scene.id, scene]));
+  let activeId = edited.activeId;
+  let copied = false;
+  function keepBoth(updated: PrimitiveScene) {
+    const copy = { ...updated, id: crypto.randomUUID(), title: `${updated.title.slice(0, 135)} (copia local)` };
+    scenes.set(copy.id, copy);
+    if (activeId === updated.id) activeId = copy.id;
+    copied = true;
+  }
+  for (const previous of base.scenes) {
+    const updated = updates.get(previous.id);
+    updates.delete(previous.id);
+    if (updated === previous) continue;
+    const latest = scenes.get(previous.id);
+    const unchanged = latest && JSON.stringify(latest) === JSON.stringify(previous);
+    if (unchanged || (base.fresh && !latest)) {
+      if (updated) scenes.set(previous.id, updated);
+      else scenes.delete(previous.id);
+    } else if (updated && (!latest || JSON.stringify(latest) !== JSON.stringify(updated))) {
+      keepBoth(updated);
+    }
+  }
+  for (const [id, scene] of updates) {
+    const latest = scenes.get(id);
+    if (!latest) scenes.set(id, scene);
+    else if (JSON.stringify(latest) !== JSON.stringify(scene)) keepBoth(scene);
+  }
+  if (!scenes.size) return { collection: edited, copied };
+  if (!scenes.has(activeId)) activeId = scenes.has(stored?.activeId ?? "") ? stored!.activeId : scenes.values().next().value!.id;
+  return { collection: { activeId, scenes: [...scenes.values()] }, copied };
 }
 const fingerprints = new WeakMap<PrimitiveScene, Promise<string>>();
 function hash(scene: PrimitiveScene) {
@@ -68,7 +106,9 @@ async function computeHash(scene: PrimitiveScene) {
 }
 export function usePrimitiveStore(owner: string) {
   const localOnly = owner === "guest" || owner.startsWith("guest:");
-  const [collection, setCollection] = useState(() => initial(owner));
+  const [loadedCache] = useState(() => initial(owner));
+  const [collection, setCollection] = useState(loadedCache.collection);
+  const persisted = useRef(loadedCache);
   // A restored document is already saved, even when it contains only chat.
   const checkpoints = useRef(new Map<string, PrimitiveScene | null>(collection.scenes.map(s => [s.id, collection.fresh ? null : s])));
   const [closedIds, setClosedIds] = useState<string[]>(() => {
@@ -82,7 +122,7 @@ export function usePrimitiveStore(owner: string) {
   const removeAction = useRef<(id: string) => Promise<boolean>>(() =>
     Promise.resolve(false)
   );
-  const persistAction = useRef<() => boolean>(() => true);
+  const persistAction = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
   const cacheTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
@@ -95,12 +135,28 @@ export function usePrimitiveStore(owner: string) {
     current.current = next;
     setCollection(next);
     clearTimeout(cacheTimer.current);
-    cacheTimer.current = setTimeout(() => persistAction.current(), 180);
+    cacheTimer.current = setTimeout(() => void persistAction.current(), 180);
   }
   useEffect(() => {
     const persist = () => {
+      if (current.current === persisted.current.collection) return true;
       try {
-        localStorage.setItem(cacheKey(owner), JSON.stringify(current.current));
+        const raw = localStorage.getItem(cacheKey(owner));
+        const old = persisted.current;
+        const result = localOnly && raw !== old.raw
+          ? mergeLocalCollection(old.collection, current.current, readCollection(raw))
+          : { collection: current.current, copied: false };
+        const snapshot = JSON.stringify(result.collection);
+        localStorage.setItem(cacheKey(owner), snapshot);
+        persisted.current = { raw: snapshot, collection: result.collection };
+        if (current.current !== result.collection) {
+          for (const scene of result.collection.scenes) {
+            if (!checkpoints.current.has(scene.id)) checkpoints.current.set(scene.id, scene);
+          }
+          current.current = result.collection;
+          setCollection(result.collection);
+        }
+        if (result.copied) setNotice("Conservamos una copia local porque el lienzo cambió en otra pestaña.");
         if (localOnly) setStatus("local");
         return true;
       } catch {
@@ -111,7 +167,11 @@ export function usePrimitiveStore(owner: string) {
         return false;
       }
     };
-    persistAction.current = persist;
+    // Serialize normal guest saves across browser tabs. Leaving the page still
+    // flushes synchronously, and only a dirty tab can write on departure.
+    persistAction.current = async () => localOnly && navigator.locks
+      ? navigator.locks.request(cacheKey(owner), persist).catch(persist)
+      : persist();
     window.addEventListener("pagehide", persist);
     return () => {
       clearTimeout(cacheTimer.current);
@@ -406,7 +466,9 @@ export function usePrimitiveStore(owner: string) {
           current.current = merged;
           setCollection(merged);
           try {
-            localStorage.setItem(cacheKey(owner), JSON.stringify(merged));
+            const raw = JSON.stringify(merged);
+            localStorage.setItem(cacheKey(owner), raw);
+            persisted.current = { raw, collection: merged };
           } catch { /* A cloud save can still succeed. */ }
           if (copied) {
             setNotice(
@@ -566,7 +628,7 @@ export function usePrimitiveStore(owner: string) {
     };
   }, [owner, localOnly]);
   async function save() {
-    const localOk = persistAction.current();
+    const localOk = await persistAction.current();
     const ok = localOnly ? localOk : await saveAction.current();
     if (ok) {
       const active = current.current.scenes.find(s => s.id === current.current.activeId)!;

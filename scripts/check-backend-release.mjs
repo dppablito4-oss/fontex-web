@@ -12,6 +12,13 @@ const contract = await fetch(`${base}/rest/v1/rpc/get_release_contract`, {
 if (!contract.ok || await contract.json() !== "closed-beta-v4") {
   throw Error("El backend no acredita el contrato closed-beta-v4. Aplica y verifica las migraciones antes de publicar.");
 }
+const assessments = await fetch(`${base}/rest/v1/rpc/get_release_contract`, {
+  method: "POST", headers: { apikey: key, "Content-Type": "application/json" },
+  body: JSON.stringify({ p_area: "assessments" }), signal: AbortSignal.timeout(10000),
+});
+if (!assessments.ok || await assessments.json() !== "assessments-v1") {
+  throw Error("Falta el contrato assessments-v1. Verifica las migraciones de diagnóstico y comparación antes de publicar.");
+}
 // NULL cannot match a shared token: exercise the public read route without
 // reading user content, creating an account, or publishing a snapshot.
 const shared = await fetch(`${base}/rest/v1/rpc/read_public_canvas`, {
@@ -63,4 +70,4 @@ for (const endpoint of ["studio-agent", "scene-agent", "tutor-chat", "practice-t
   });
   if (response.status !== 401) throw Error(`El endpoint ${endpoint} debe existir y rechazar peticiones sin sesión (401). Recibido: ${response.status}`);
 }
-console.log("Backend compatible: contrato SQL v4, lectura pública, invitaciones de aula, agente de práctica y 11 rutas protegidas verificados. La prueba autenticada se registra por separado.");
+console.log("Backend compatible: contratos SQL v4 y assessments-v1, lectura pública, invitaciones de aula, agente de práctica y 11 rutas protegidas verificados. La prueba autenticada se registra por separado.");

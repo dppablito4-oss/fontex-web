@@ -35,7 +35,7 @@ Los otros temas trabajan raíces de cuadráticas con gráfica y factorización, 
 
 - Cada pregunta registra el tiempo con la pestaña visible y suma las visitas posteriores. El nombre se recoge antes de iniciar. La nota se calcula como `20 × aciertos / preguntas calificadas`.
 - El máximo se calcula por pregunta entre las entregas cronometradas de la evaluación. Las bandas abarcan 0–20 %, más de 20–40 %, más de 40–60 %, más de 60–80 % y más de 80–100 %. La ficha y Excel usan esa escala. Usa segundos o minutos para comparar pruebas, porque sus máximos pueden cambiar.
-- En el postest, **Comparar antes y después** empareja entregas por nombre completo único y muestra la nota promedio y la mediana del tiempo total de quienes cuentan con ambas mediciones.
+- En el postest, **Comparar antes y después** exige vincular y confirmar el pretest del mismo grupo y tema. Empareja entregas por nombre completo único, indica cuántas quedan fuera y muestra la nota promedio y la mediana del tiempo total de quienes cuentan con ambas mediciones.
 
 ## Desarrollo local
 
