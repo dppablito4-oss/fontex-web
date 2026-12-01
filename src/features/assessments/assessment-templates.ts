@@ -7,6 +7,31 @@ export interface AssessmentTemplate {
   questions: AssessmentQuestionDraft[];
 }
 
+const familiarityOptions = ["Nada familiar", "Poco familiar", "Algo familiar", "Bastante familiar", "Muy familiar"];
+const frequencyOptions = ["Nunca", "Una o dos veces en el mes", "Aproximadamente una vez por semana", "Varias veces por semana", "Todos o casi todos los días"];
+
+export const ticsDiagnosticPretest: AssessmentTemplate = {
+  title: "Pretest TICs 2 · Conocimiento y uso",
+  kind: "diagnostic",
+  description: "Cuéntanos qué tan familiarizado estás con las tecnologías de la información y la comunicación (TIC) y cómo las usas. Para las preguntas de frecuencia, piensa en los últimos 30 días. Todas las respuestas son válidas. Tu nivel resume tu experiencia y tus hábitos de uso en una escala de 1 a 5.",
+  questions: [
+    ...[
+      "¿Qué tan familiarizado estás con lo que son las TIC y cómo se usan en la vida diaria?",
+      "¿Qué tan familiarizado estás con aulas virtuales como Google Classroom, Moodle o Microsoft Teams?",
+      "¿Qué tan familiarizado estás con herramientas para guardar y compartir archivos en línea, como Google Drive o OneDrive?",
+      "¿Qué tan familiarizado estás con formas de comprobar si la información que encuentras en internet es confiable?",
+      "¿Qué tan familiarizado estás con las opciones de privacidad y seguridad de tus cuentas digitales?",
+    ].map((prompt): AssessmentQuestionDraft => ({ prompt, kind: "choice", options: familiarityOptions })),
+    ...[
+      "¿Con qué frecuencia usas un aula virtual para revisar materiales o entregar tareas?",
+      "¿Con qué frecuencia creas o editas documentos, presentaciones u hojas de cálculo con herramientas digitales?",
+      "¿Con qué frecuencia usas correo, mensajería o videollamadas para comunicarte sobre estudios o trabajo?",
+      "¿Con qué frecuencia consultas buscadores, videos educativos o bibliotecas digitales para aprender algo?",
+      "¿Con qué frecuencia usas aplicaciones para organizar tus actividades, como calendarios, recordatorios o listas de tareas?",
+    ].map((prompt): AssessmentQuestionDraft => ({ prompt, kind: "choice", options: frequencyOptions })),
+  ],
+};
+
 export const secondaryMathPretest: AssessmentTemplate = {
   title: "Pretest de Matemática – Secundaria",
   kind: "pretest",

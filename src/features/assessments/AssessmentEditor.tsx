@@ -28,6 +28,8 @@ export function AssessmentEditor({ template, onPublished, onCancel }: {
   onCancel: () => void;
 }) {
   const graded = template?.questions.some((question) => question.correct_option !== undefined) ?? false;
+  const diagnostic = template?.kind === "diagnostic";
+  const fixedStructure = graded || diagnostic;
   const showLegacySections = graded && template?.questions.length === universityQuestionCount && template.kind === "pretest";
   const [title, setTitle] = useState(template?.title ?? "");
   const [kind, setKind] = useState<AssessmentKind>(template?.kind ?? "pretest");
@@ -90,7 +92,8 @@ export function AssessmentEditor({ template, onPublished, onCancel }: {
 
   return <Card className="space-y-5 p-4 sm:p-6">
     <h3 className="text-lg font-semibold">{template ? `Revisar ${template.title}` : "Nueva evaluación"}</h3>
-    {template && <p className="text-sm text-muted-foreground">{graded
+    {diagnostic && <p className="text-sm text-muted-foreground">Puedes adaptar el texto de las preguntas. Las opciones van de 1 a 5. El promedio se redondea al entero más cercano y se muestra como un nivel de color.</p>}
+    {template && !diagnostic && <p className="text-sm text-muted-foreground">{graded
       ? "Edita las preguntas y sus claves antes de publicar. La nota se calcula en escala de 0 a 20."
       : "12 preguntas editables de aritmética, álgebra, geometría y datos."}</p>}
     <form className="space-y-4" onSubmit={(event) => void submit(event)}>
@@ -100,8 +103,9 @@ export function AssessmentEditor({ template, onPublished, onCancel }: {
             <input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} />
           </label>
           <label className="form-field"><span>Tipo</span>
-            <select disabled={graded} value={kind} onChange={(event) => setKind(event.target.value as AssessmentKind)}>
+            <select disabled={fixedStructure} value={kind} onChange={(event) => setKind(event.target.value as AssessmentKind)}>
               <option value="pretest">Pretest</option><option value="posttest">Postest</option><option value="survey">Encuesta</option>
+              {diagnostic && <option value="diagnostic">Pretest diagnóstico</option>}
             </select>
           </label>
         </div>
@@ -115,7 +119,7 @@ export function AssessmentEditor({ template, onPublished, onCancel }: {
           <label className="form-field"><span>Pregunta {index + 1}</span>
             <input required maxLength={400} value={question.prompt} onChange={(event) => update(question.id, { prompt: event.target.value })} />
           </label>
-          {!graded && <div className="flex flex-wrap items-end justify-between gap-3">
+          {!fixedStructure && <div className="flex flex-wrap items-end justify-between gap-3">
             <label className="form-field"><span>Tipo de respuesta</span>
               <select value={question.kind} onChange={(event) => {
                 const value = event.target.value as QuestionKind;
@@ -131,7 +135,7 @@ export function AssessmentEditor({ template, onPublished, onCancel }: {
           </div>}
           {question.kind !== "text" && <label className="form-field">
             <span>Opciones, una por línea</span>
-            <textarea rows={4} required maxLength={1447} value={question.options} onChange={(event) => update(question.id, { options: event.target.value })} />
+            <textarea rows={diagnostic ? 5 : 4} readOnly={diagnostic} required maxLength={1447} value={question.options} onChange={(event) => update(question.id, { options: event.target.value })} />
           </label>}
           {graded && <label className="form-field">
             <span>Respuesta correcta para la pregunta {index + 1}</span>
@@ -141,7 +145,7 @@ export function AssessmentEditor({ template, onPublished, onCancel }: {
             </select>
           </label>}
         </section>)}
-        {!graded && <Button type="button" variant="secondary" disabled={questions.length >= 30} onClick={() => setQuestions((current) => [...current, blankQuestion()])}><Plus className="size-4" aria-hidden /> Añadir pregunta</Button>}
+        {!fixedStructure && <Button type="button" variant="secondary" disabled={questions.length >= 30} onClick={() => setQuestions((current) => [...current, blankQuestion()])}><Plus className="size-4" aria-hidden /> Añadir pregunta</Button>}
       </fieldset>
       <p className="text-sm text-muted-foreground">Publica para generar el enlace y el QR. Cada navegador podrá enviar una sola vez.</p>
       {error && <p className="text-error" role="alert">{error}</p>}
