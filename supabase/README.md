@@ -85,7 +85,7 @@ La corrección del modelo documental en esta rama necesita desplegar `tutor-chat
 ### Publicación de la corrección de evaluaciones
 
 1. Verifica la cobertura y la recuperación del respaldo de PostgreSQL y Storage que usaría el equipo ante una incidencia.
-2. Aplica `20261201230723_assessment_comparison_contract.sql` primero en un entorno de pruebas y corre las pruebas SQL y los flujos de evaluación. La migración crea una tabla vacía de vínculos y dos firmas RPC. Los formularios y entregas previos conservan sus datos. Una prueba anterior se vincula desde el detalle de su postest al confirmar el mismo grupo y tema.
+2. Aplica `20261201232602_assessment_comparison_contract.sql` primero en un entorno de pruebas y corre las pruebas SQL y los flujos de evaluación. La migración crea una tabla vacía de vínculos y dos firmas RPC. Los formularios y entregas previos conservan sus datos. Una prueba anterior se vincula desde el detalle de su postest al confirmar el mismo grupo y tema.
 3. Programa la migración de producción con el operador. Publica el frontend solo después de que el control de Pages acredite el contrato nuevo. Si se necesita revertir el frontend, vuelve a la versión anterior y conserva la migración aditiva y los vínculos ya guardados.
 
 ## Respaldo y restauración
