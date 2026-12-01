@@ -2,7 +2,7 @@ import { Check, CircleX } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
-import { AssessmentScore } from "./AssessmentScore";
+import { AssessmentDiagnosticLevel, AssessmentScore } from "./AssessmentScore";
 import { AssessmentQuestionField } from "./AssessmentQuestionField";
 import { TimedAssessment } from "./TimedAssessment";
 import { clearAssessmentDraft } from "./timed-assessment-draft";
@@ -108,7 +108,9 @@ export function StudentAssessmentPage({ token }: { token: string }) {
       } else {
         setForm({ state, title: form.title });
         setName("");
-        if (state === "submitted" && form.graded) {
+        if (state === "submitted" && form.kind === "diagnostic") {
+          reload();
+        } else if (state === "submitted" && form.graded) {
           // The receipt is already confirmed. A failed score lookup can be retried by reopening the link.
           void loadBrowserAssessment(token, id).then((receipt) => {
             if (receipt.state === "submitted") setForm(receipt);
@@ -146,6 +148,10 @@ export function StudentAssessmentPage({ token }: { token: string }) {
             {form.state === "submitted" ? "Tus respuestas ya están registradas." : "La evaluación cerró o el enlace ya venció."}
           </p>
           {form.state === "submitted" && form.score != null && <AssessmentScore score={form.score} total={form.score_max ?? undefined} />}
+          {form.state === "submitted" && form.diagnostic_level != null && <div className="space-y-2">
+            <p className="font-semibold">Familiaridad y uso de las TIC</p>
+            <AssessmentDiagnosticLevel level={form.diagnostic_level} />
+          </div>}
         </Card>
       )}
       {open && form.timed && <>

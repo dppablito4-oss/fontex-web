@@ -5,8 +5,8 @@ import { Card } from "../../components/ui/card";
 import { classTopics } from "../../core/primitives/class-model";
 import { AssessmentComparison } from "./AssessmentComparison";
 import { AssessmentEditor } from "./AssessmentEditor";
-import { type AssessmentTemplate, secondaryMathPretest } from "./assessment-templates";
-import { AssessmentScore } from "./AssessmentScore";
+import { type AssessmentTemplate, secondaryMathPretest, ticsDiagnosticPretest } from "./assessment-templates";
+import { AssessmentDiagnosticLevel, AssessmentScore } from "./AssessmentScore";
 import { AssessmentSheet } from "./AssessmentPrint";
 import { AssessmentTimingResults } from "./AssessmentTimingResults";
 import { formatDuration, medianDuration, totalDuration } from "./assessment-time";
@@ -54,12 +54,17 @@ export function AssessmentAdmin() {
     setRefresh((current) => current + 1);
   }
 
+  function editTemplate(template: AssessmentTemplate) {
+    setTemplateError("");
+    setEditor(template);
+    setSelected(null);
+  }
+
   async function openTemplate(load: () => Promise<AssessmentTemplate>) {
     setTemplateBusy(true);
     setTemplateError("");
     try {
-      setEditor(await load());
-      setSelected(null);
+      editTemplate(await load());
     } catch (failure) {
       setTemplateError(errorText(failure, "No se pudo cargar la plantilla de Fontex."));
     } finally {
@@ -71,7 +76,7 @@ export function AssessmentAdmin() {
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div>
         <h2 className="text-2xl font-semibold">Evaluaciones</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Publica por enlace o QR y consulta las notas y los tiempos por pregunta.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Publica por enlace o QR y consulta las respuestas y los resultados.</p>
       </div>
       {!editor && <Button disabled={templateBusy} onClick={() => { setTemplateError(""); setEditor("blank"); setSelected(null); }}>
         <Plus className="size-4" aria-hidden /> Nueva evaluación
@@ -108,8 +113,9 @@ export function AssessmentAdmin() {
         <summary className="cursor-pointer font-semibold">Más plantillas</summary>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button disabled={templateBusy} variant="secondary" onClick={() => void openTemplate(loadTicsPretest)}>Cargar Pretest TICs 1</Button>
+          <Button disabled={templateBusy} variant="secondary" onClick={() => editTemplate(ticsDiagnosticPretest)}>Cargar Pretest TICs 2</Button>
           <Button disabled={templateBusy} variant="secondary" onClick={() => void openTemplate(loadUniversityPretest)}>Cargar pretest universitario de Fontex</Button>
-          <Button disabled={templateBusy} variant="secondary" onClick={() => { setTemplateError(""); setEditor(secondaryMathPretest); setSelected(null); }}>
+          <Button disabled={templateBusy} variant="secondary" onClick={() => editTemplate(secondaryMathPretest)}>
             Cargar pretest de Matemática
           </Button>
         </div>
@@ -163,6 +169,8 @@ function AssessmentResults({ id, onBack, onChanged, onDeleted }: { id: string; o
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const link = form ? `${window.location.origin}${window.location.pathname}#/evaluacion/${form.token}` : "";
+  const diagnostic = form?.kind === "diagnostic";
+  const showTime = form?.kind === "pretest" || form?.kind === "posttest";
   const completed = form?.codes.filter((item) => item.submitted_at !== null) ?? [];
   const grades = completed.flatMap(({ score }) => score == null ? [] : [gradeOutOfTwenty(score, form?.score_max ?? universityQuestionCount)]);
   const times = completed.flatMap(({ durations_ms }) => {
@@ -325,7 +333,7 @@ function AssessmentResults({ id, onBack, onChanged, onDeleted }: { id: string; o
         </Button>
       </div>
       {message && <p className="text-success" role="status">{message}</p>}
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {!diagnostic && <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           ["Entregas", completed.length],
           ["Con tiempo", times.length],
@@ -334,7 +342,7 @@ function AssessmentResults({ id, onBack, onChanged, onDeleted }: { id: string; o
         ].map(([label, value]) => <div className="rounded-xl bg-subtle/60 p-3" key={label}>
           <dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
         </div>)}
-      </dl>
+      </dl>}
       <section className="grid items-start gap-4 rounded-xl border border-border bg-subtle/40 p-4 sm:grid-cols-[auto_1fr] sm:p-5" aria-label="Compartir evaluación">
         {qr && <img className="size-36 rounded-lg bg-white" src={qr} alt="QR del enlace para responder esta evaluación" width={144} height={144} />}
         <div className="min-w-0 space-y-3">
@@ -364,16 +372,16 @@ function AssessmentResults({ id, onBack, onChanged, onDeleted }: { id: string; o
                 {question.options.map((option) => <li key={option}>{option}</li>)}
               </ul>}
             </div>
-            <Button variant="ghost" size="sm" className="hover:text-error" disabled={loading || action !== null || form.questions.length === 1 || form.graded}
+            <Button variant="ghost" size="sm" className="hover:text-error" disabled={loading || action !== null || form.questions.length === 1 || form.graded || diagnostic}
               aria-label={`Eliminar pregunta ${index + 1}`} onClick={() => void removeQuestion(question.position, index)}>
               <Trash2 className="size-4" aria-hidden /> Eliminar
             </Button>
           </li>)}
         </ol>
-        {form.graded && <p className="text-xs text-muted-foreground">Las evaluaciones calificadas conservan sus preguntas para mantener la misma escala.</p>}
+        {(form.graded || diagnostic) && <p className="text-xs text-muted-foreground">Las preguntas se conservan para mantener la misma escala en todas las entregas.</p>}
         {form.questions.length === 1 && <p className="text-xs text-muted-foreground">La evaluación debe conservar una pregunta.</p>}
       </details>
-      <AssessmentTimingResults form={form} deliveries={completed} />
+      {!diagnostic && <AssessmentTimingResults form={form} deliveries={completed} />}
       {form.kind === "posttest" && <AssessmentComparison posttest={form} />}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -394,7 +402,11 @@ function AssessmentResults({ id, onBack, onChanged, onDeleted }: { id: string; o
             <table className="w-full text-left text-sm">
               <thead><tr className="border-b border-border">
                 <th scope="col" className="p-2">Estudiante</th>
-                <th scope="col" className="p-2">Entrega</th>{form.graded && <th scope="col" className="p-2">Nota</th>}{form.kind !== "survey" && <th scope="col" className="p-2">Tiempo total</th>}<th scope="col" className="p-2">Ficha</th>
+                <th scope="col" className="p-2">Entrega</th>
+                {form.graded && <th scope="col" className="p-2">Nota</th>}
+                {diagnostic && <th scope="col" className="p-2">Nivel</th>}
+                {showTime && <th scope="col" className="p-2">Tiempo total</th>}
+                <th scope="col" className="p-2">Ficha</th>
               </tr></thead>
               <tbody>{completed.map((entry) => {
                 const total = totalDuration(entry.durations_ms);
@@ -402,7 +414,8 @@ function AssessmentResults({ id, onBack, onChanged, onDeleted }: { id: string; o
                 <td className="p-2">{entry.student_name}</td>
                 <td className="p-2">{entry.submitted_at && deliveryDate(entry.submitted_at)}</td>
                 {form.graded && <td className="p-2">{entry.score != null && <AssessmentScore score={entry.score} total={form.score_max ?? undefined} />}</td>}
-                {form.kind !== "survey" && <td className="whitespace-nowrap p-2 tabular-nums">{total === null ? "—" : formatDuration(total)}</td>}
+                {diagnostic && <td className="p-2">{entry.diagnostic_level != null && <AssessmentDiagnosticLevel level={entry.diagnostic_level} />}</td>}
+                {showTime && <td className="whitespace-nowrap p-2 tabular-nums">{total === null ? "—" : formatDuration(total)}</td>}
                 <td className="p-2"><Button size="sm" variant="ghost" disabled={action !== null}
                   aria-label={`Ver ficha de ${entry.student_name}`} onClick={() => void showSheet(entry)}>Ver ficha</Button></td>
               </tr>;

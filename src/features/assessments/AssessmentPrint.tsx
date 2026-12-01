@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { type AssessmentCode, type AssessmentDetail, assessmentKindLabel, deliveryDate } from "./service";
-import { AssessmentScore } from "./AssessmentScore";
+import { AssessmentDiagnosticLevel, AssessmentScore } from "./AssessmentScore";
 import { TimeCell } from "./AssessmentTimingResults";
 import { formatDuration, summarizeTimes, totalDuration } from "./assessment-time";
 import "./assessments.css";
@@ -20,6 +20,7 @@ export function AssessmentSheet({ form, entry, answers, printOnly }: {
       <p><strong>Estudiante </strong>{entry.student_name}</p>
       {entry.submitted_at && <p><strong>Entrega </strong>{deliveryDate(entry.submitted_at)}</p>}
       {entry.score != null && <p><AssessmentScore score={entry.score} total={form.score_max ?? undefined} /></p>}
+      {entry.diagnostic_level != null && <p><AssessmentDiagnosticLevel level={entry.diagnostic_level} /></p>}
       {total !== null && <p><strong>Tiempo total </strong>{formatDuration(total)}</p>}
     </header>
     <ol>

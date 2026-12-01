@@ -89,4 +89,25 @@ describe("pretest desde el navegador", () => {
     expect(within(receipt).getByText(`${score * 2}/20`)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Enviar respuestas" })).not.toBeInTheDocument();
   });
+
+  it("envía el diagnóstico sin cronómetro y vuelve a mostrar el mismo nivel al recargar", async () => {
+    vi.mocked(loadBrowserAssessment).mockResolvedValue({
+      ...form, kind: "diagnostic", graded: false, timed: false,
+      questions: [{ position: 1, prompt: "¿Con qué frecuencia usas un aula virtual?", kind: "choice",
+        options: ["Nunca", "Casi nunca", "A veces", "Con frecuencia", "A diario"] }],
+    });
+    vi.mocked(submitBrowserAssessment).mockResolvedValue("submitted");
+    const first = render(<StudentAssessmentPage token={token} />);
+    fireEvent.change(await screen.findByRole("textbox", { name: "Nombres y apellidos" }), { target: { value: "Ana Pérez" } });
+    expect(screen.queryByText("Tiempo transcurrido")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Con frecuencia" }));
+    vi.mocked(loadBrowserAssessment).mockResolvedValue({ state: "submitted", diagnostic_level: 4 });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar respuestas" }));
+    expect(await screen.findByText("Nivel 4/5")).toBeInTheDocument();
+    expect(submitBrowserAssessment).toHaveBeenCalledWith(token, expect.any(String), "Ana Pérez", 1, ["Con frecuencia"], undefined);
+    first.unmount();
+    render(<StudentAssessmentPage token={token} />);
+    expect(await screen.findByText("Alto", { exact: false })).toHaveAttribute("data-tone", "blue");
+    expect(screen.queryByText(/\/20/)).not.toBeInTheDocument();
+  });
 });

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { supabase } from "../../lib/supabase/client";
 
-const kind = z.enum(["survey", "pretest", "posttest"]);
+const kind = z.enum(["survey", "pretest", "posttest", "diagnostic"]);
 const questionKind = z.enum(["text", "choice", "multiple"]);
 const question = z.object({
   position: z.number().int().positive(),
@@ -11,6 +11,7 @@ const question = z.object({
 });
 const score = z.number().int().min(0).max(30);
 const scoreMax = score.positive();
+const diagnosticLevel = z.literal([1, 2, 3, 4, 5]);
 const gradedTemplate = z.object({
   title: z.string(),
   kind: z.enum(["pretest", "posttest"]),
@@ -37,6 +38,7 @@ const accessCode = z.object({
   student_name: z.string().nullable(),
   submitted_at: z.string().nullable(),
   score: score.nullish(),
+  diagnostic_level: diagnosticLevel.nullish(),
   durations_ms: z.array(duration).nullish(),
 });
 const detail = publicForm.extend({
@@ -50,7 +52,7 @@ const detail = publicForm.extend({
 });
 const browserAssessment = z.discriminatedUnion("state", [
   publicForm.omit({ is_open: true }).extend({ state: z.literal("open"), questions: z.array(question).min(1).max(30), question_version: z.number().int().positive(), graded: z.boolean().optional(), timed: z.boolean().optional() }),
-  z.object({ state: z.literal("submitted"), title: z.string().optional(), score: score.nullish(), score_max: scoreMax.nullish() }),
+  z.object({ state: z.literal("submitted"), title: z.string().optional(), score: score.nullish(), score_max: scoreMax.nullish(), diagnostic_level: diagnosticLevel.nullish() }),
   z.object({ state: z.literal("closed"), title: z.string().optional() }),
 ]);
 const answerList = z.array(z.object({ code: z.string(), answers: z.array(z.string()) }));
@@ -64,8 +66,11 @@ export type StudentAnswer = string | string[];
 export type AssessmentSummary = z.infer<typeof summary>;
 export type AssessmentDetail = z.infer<typeof detail>;
 export type AssessmentCode = z.infer<typeof accessCode>;
+export type DiagnosticLevel = z.infer<typeof diagnosticLevel>;
 
-export const assessmentKindLabel: Record<AssessmentKind, string> = { survey: "Encuesta", pretest: "Pretest", posttest: "Postest" };
+export const assessmentKindLabel: Record<AssessmentKind, string> = {
+  survey: "Encuesta", pretest: "Pretest", posttest: "Postest", diagnostic: "Pretest diagnóstico",
+};
 export const questionKindLabel: Record<QuestionKind, string> = {
   text: "Respuesta libre", choice: "Selección única", multiple: "Selección múltiple",
 };

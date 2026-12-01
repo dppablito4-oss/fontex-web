@@ -100,6 +100,24 @@ describe("plantilla de pretest en Administración", () => {
     expect(createAssessment).not.toHaveBeenCalled();
   });
 
+  it("publica Pretest TICs 2 como autodiagnóstico con cinco opciones y sin claves", async () => {
+    render(<AssessmentAdmin />);
+    fireEvent.click(screen.getByText("Más plantillas"));
+    fireEvent.click(screen.getByRole("button", { name: "Cargar Pretest TICs 2" }));
+
+    expect(screen.getByRole("textbox", { name: "Título" })).toHaveValue("Pretest TICs 2 · Conocimiento y uso");
+    expect(screen.getByRole("combobox", { name: "Tipo" })).toHaveValue("diagnostic");
+    expect(screen.queryByRole("combobox", { name: /Respuesta correcta/ })).not.toBeInTheDocument();
+    expect(createAssessment).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Publicar evaluación" }));
+
+    await screen.findByRole("alert");
+    const sent = vi.mocked(createAssessment).mock.calls[0]?.[0];
+    expect(sent?.kind).toBe("diagnostic");
+    expect(sent?.questions).toHaveLength(10);
+    expect(sent?.questions.every((question) => question.kind === "choice" && question.options.length === 5 && !("correct_option" in question))).toBe(true);
+  });
+
   it("permite guardar selección múltiple sin pedir cantidad de códigos", async () => {
     render(<AssessmentAdmin />);
     fireEvent.click(screen.getByRole("button", { name: "Nueva evaluación" }));

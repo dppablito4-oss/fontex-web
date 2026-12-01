@@ -1,3 +1,5 @@
+import type { DiagnosticLevel } from "./service";
+
 export const universityQuestionCount = 10;
 export const universityTechnicalCount = 6;
 export const assessmentSections = ["Análisis de situaciones", "Uso educativo"] as const;
@@ -20,4 +22,12 @@ export function gradeOutOfTwenty(correct: number, total: number) {
 
 export function gradeLevel(correct: number, total: number) {
   return assessmentLevel(correct * universityQuestionCount / total);
+}
+const diagnosticLabels: Record<DiagnosticLevel, string> = {
+  1: "Muy bajo", 2: "Bajo", 3: "Medio", 4: "Alto", 5: "Muy alto",
+};
+
+export function diagnosticLevelStyle(level: DiagnosticLevel) {
+  const { tone, fill, ink } = levels[level - 1]!;
+  return { label: diagnosticLabels[level], tone, fill, ink };
 }

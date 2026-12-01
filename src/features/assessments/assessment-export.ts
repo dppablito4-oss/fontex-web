@@ -1,6 +1,6 @@
 import type { SheetData } from "write-excel-file/browser";
 import { type AssessmentDetail, assessmentKindLabel } from "./service";
-import { gradeLevel, gradeOutOfTwenty, universityQuestionCount } from "./assessment-score";
+import { diagnosticLevelStyle, gradeLevel, gradeOutOfTwenty, universityQuestionCount } from "./assessment-score";
 import { summarizeTimes, timeBand, totalDuration } from "./assessment-time";
 
 function textCell(value: string) {
@@ -11,8 +11,10 @@ export function assessmentWorkbookSheets(
   form: AssessmentDetail,
   answers: ReadonlyMap<string, string[]>,
 ) {
+  const diagnostic = form.kind === "diagnostic";
   const heading = ["Estudiante", "Fecha de entrega (UTC)",
     ...(form.graded ? ["Nota /20", "Nivel"] : []),
+    ...(diagnostic ? ["Nivel de familiaridad y uso"] : []),
     ...form.questions.map((question, index) => `${index + 1}. ${question.prompt}`),
   ];
   const scoreMax = form.score_max ?? universityQuestionCount;
@@ -27,10 +29,16 @@ export function assessmentWorkbookSheets(
         ...textCell(level.label), textColor: level.ink, backgroundColor: level.fill,
       }]
       : [null, null];
+    const diagnosticLevel = item.diagnostic_level == null ? null : diagnosticLevelStyle(item.diagnostic_level);
+    const diagnosticCell = diagnosticLevel ? {
+      ...textCell(`Nivel ${item.diagnostic_level}/5 · ${diagnosticLevel.label}`),
+      textColor: diagnosticLevel.ink, backgroundColor: diagnosticLevel.fill,
+    } : null;
     data.push([
       textCell(item.student_name),
       { type: Date, value: new Date(item.submitted_at), format: "yyyy-mm-dd hh:mm:ss" },
       ...(form.graded ? grade : []),
+      ...(diagnostic ? [diagnosticCell] : []),
       ...values.map(textCell),
     ]);
   }
@@ -53,9 +61,10 @@ export function assessmentWorkbookSheets(
     {
       data, sheet: "Respuestas", stickyRowsCount: 1,
       columns: [{ width: 32 }, { width: 26 }, ...(form.graded ? [{ width: 14 }, { width: 20 }] : []),
+        ...(diagnostic ? [{ width: 30 }] : []),
         ...form.questions.map(() => ({ width: 44 }))],
     },
-    ...(form.kind !== "survey" ? [{
+    ...(form.kind === "pretest" || form.kind === "posttest" ? [{
       sheet: "Tiempos", data: timeData, stickyRowsCount: 1,
       columns: [{ width: 32 }, { width: 26 }, ...form.questions.map(() => ({ width: 14 }))],
     }] : []),
