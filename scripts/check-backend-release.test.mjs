@@ -6,9 +6,9 @@ beforeEach(()=>{
   vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY","sb_publishable_test_only");
 });
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
-function backend({contract="closed-beta-v4",preflight=204,unauthenticated=401,sharedStatus=200,sharedBody=null,guestStatus=200,timedStatus=200,agentContract="primitive-agent-v7",learningContract="classroom-learning-v092"}={}){
+function backend({contract="closed-beta-v4",assessmentContract="assessments-v1",preflight=204,unauthenticated=401,sharedStatus=200,sharedBody=null,guestStatus=200,timedStatus=200,agentContract="primitive-agent-v7",learningContract="classroom-learning-v092"}={}){
   return vi.fn((url,options)=>Promise.resolve(String(url).endsWith("/rpc/get_release_contract")
-    ? Response.json(contract)
+    ? Response.json(JSON.parse(options.body).p_area === "assessments" ? assessmentContract : contract)
     : String(url).endsWith("/rpc/class_learning_contract")
     ? Response.json(learningContract)
     : String(url).endsWith("/rpc/read_public_canvas")
@@ -59,7 +59,7 @@ it("blocks missing routes and endpoints accepting unauthenticated calls",async()
 it("checks the SQL contract, CORS and authentication without credentials or AI calls",async()=>{
   const fetch=backend();vi.stubGlobal("fetch",fetch);
   await import("./check-backend-release.mjs");
-  expect(fetch).toHaveBeenCalledTimes(28);
+  expect(fetch).toHaveBeenCalledTimes(29);
   expect(fetch.mock.calls.filter(([url])=>String(url).endsWith("/functions/v1/account-admin")).map(([,options])=>options.method)).toEqual(["OPTIONS","POST"]);
   expect(fetch.mock.calls.every(([url])=>String(url).startsWith("https://backend.example.invalid/"))).toBe(true);
   expect(fetch.mock.calls.every(([,options])=>!options.headers.Authorization)).toBe(true);
@@ -75,4 +75,11 @@ it("blocks publication before classroom activities are available",async()=>{
 it("blocks publication before timed assessments are available to anonymous students", async () => {
   vi.stubGlobal("fetch", backend({ timedStatus: 404 }));
   await expect(import("./check-backend-release.mjs")).rejects.toThrow("evaluaciones cronometradas");
+});
+
+it("rejects a timed-assessment backend that lacks the diagnostic and pairing contract", async () => {
+  const fetch = backend({ assessmentContract: null });
+  vi.stubGlobal("fetch", fetch);
+  await expect(import("./check-backend-release.mjs")).rejects.toThrow("assessments-v1");
+  expect(fetch).toHaveBeenCalledTimes(2);
 });

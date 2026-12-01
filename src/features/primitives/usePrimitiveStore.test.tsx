@@ -405,3 +405,50 @@ it("keeps a recovered conflict copy when closing it without changes", async () =
   expect(cloud.rows.get(copy.id)?.scene).toEqual(copy);
   expect(cloud.rows.get(scene.id)?.scene.title).toBe("Remote work");
 });
+
+it("keeps edits from both tabs when they changed the same locally saved scene", async () => {
+  const owner = "guest:concurrent";
+  const scene = expressionScene("Clase original");
+  const key = `fontex-primitives-v2:${owner}`;
+  localStorage.setItem(key, JSON.stringify({ activeId: scene.id, scenes: [scene] }));
+  const first = renderHook(() => useSceneStore(owner));
+  const second = renderHook(() => useSceneStore(owner));
+
+  await act(async () => {
+    first.result.current.setScene({ ...scene, title: "Primera edición" });
+    await first.result.current.save();
+  });
+  await act(async () => {
+    second.result.current.setScene({ ...scene, title: "Segunda edición" });
+    await second.result.current.save();
+  });
+
+  const restored = renderHook(() => useSceneStore(owner));
+  expect(restored.result.current.scenes.map((item) => item.title)).toEqual([
+    "Primera edición", "Segunda edición (copia local)",
+  ]);
+  expect(restored.result.current.scene.title).toBe("Segunda edición (copia local)");
+});
+
+it("merges independent local changes without resurrecting an unrelated deletion", async () => {
+  const owner = "guest:separate";
+  const firstScene = expressionScene("Primera clase");
+  const secondScene = expressionScene("Segunda clase");
+  localStorage.setItem(`fontex-primitives-v2:${owner}`, JSON.stringify({
+    activeId: firstScene.id, scenes: [firstScene, secondScene],
+  }));
+  const first = renderHook(() => useSceneStore(owner));
+  const second = renderHook(() => useSceneStore(owner));
+
+  await act(async () => {
+    await first.result.current.remove(secondScene.id);
+    await first.result.current.save();
+  });
+  await act(async () => {
+    second.result.current.setScene({ ...firstScene, title: "Primera clase editada" });
+    await second.result.current.save();
+  });
+
+  const restored = renderHook(() => useSceneStore(owner));
+  expect(restored.result.current.scenes.map((item) => item.title)).toEqual(["Primera clase editada"]);
+});

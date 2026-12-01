@@ -382,7 +382,7 @@ function AssessmentResults({ id, onBack, onChanged, onDeleted }: { id: string; o
         {form.questions.length === 1 && <p className="text-xs text-muted-foreground">La evaluación debe conservar una pregunta.</p>}
       </details>
       {!diagnostic && <AssessmentTimingResults form={form} deliveries={completed} />}
-      {form.kind === "posttest" && <AssessmentComparison posttest={form} />}
+      {form.kind === "posttest" && <AssessmentComparison key={form.id} posttest={form} />}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="font-semibold">Entregas de estudiantes</h4>

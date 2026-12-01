@@ -328,3 +328,20 @@ test("mobile canvas supports button zoom and a two-finger pinch without zooming 
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await page.getByRole("button",{name:"Ajustar ancho",exact:true}).click();await expect(board).toHaveCSS("transform","matrix(1, 0, 0, 1, 0, 0)");
 });
+
+test("leaving an untouched browser tab preserves a canvas saved in another tab", async ({ page, context }) => {
+  const stale = await context.newPage();
+  await stale.goto("/#/lienzo");
+  await expect(stale.getByRole("button", { name: "Derivada e integral" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Derivada e integral" }).click();
+  await expect(page.locator(".pc-node-coordinate_canvas")).toHaveCount(1);
+  await page.getByRole("button", { name: "Archivo", exact: true }).click();
+  await page.getByRole("button", { name: "Guardar lienzo", exact: true }).click();
+  await expect(page.getByText("Guardado en este navegador.")).toBeVisible();
+
+  await stale.goto("about:blank");
+  await page.reload();
+  await expect(page.locator(".pc-node-coordinate_canvas")).toHaveCount(1);
+  await expect(page.getByRole("tab", { selected: true })).toContainText("Derivada e integral");
+});

@@ -145,6 +145,15 @@ export async function getAssessment(id: string) {
   return detail.parse(data);
 }
 
+export async function assessmentPair(posttest: string, change?: { pretest: string | null }) {
+  const { data, error } = await client().rpc("admin_assessment_pair", {
+    p_posttest: posttest, p_pretest: change?.pretest ?? null, p_save: change !== undefined,
+  });
+  if (error?.code === "23505") throw Error("Este pretest ya está vinculado a otro postest.");
+  if (error) throw adminError(error.code, "No se pudo confirmar el vínculo entre evaluaciones.");
+  return z.uuid().nullable().parse(data);
+}
+
 export async function setAssessmentOpen(id: string, open: boolean) {
   const { error } = await client().rpc("admin_set_assessment_open", { p_form: id, p_open: open });
   if (error) throw adminError(error.code, "No se pudo cambiar el estado de la evaluación.");
