@@ -8,16 +8,34 @@ Administración: asignación de créditos, suspensión temporal, bloqueo, reacti
 
 ## Qué incluye
 
-- **Lienzo:** doce primitivas componibles y 40 plantillas, variables compartidas, edición, historial, pestañas, presentación, JSON y descarga directa de PDF.
+- **Lienzo:** doce primitivas componibles y 44 plantillas, variables compartidas, edición, historial, pestañas, presentación, JSON y descarga directa de PDF.
 - **Cuerpos 3D:** cubo, prisma rectangular, pirámide, esfera, cilindro y cono; giro táctil/ratón, zoom, medidas dinámicas, área y volumen. El PDF conserva la vista guardada. [Alcance 3D](docs/CUERPOS-3D-V100.md).
 - **Práctica:** respuestas y valores que habilita el docente. Las definiciones y resultados calculados permanecen protegidos; las respuestas abiertas no se califican automáticamente.
 - **Aulas:** invitaciones, participación temporal, clases por tema/fecha/semana, publicación de lienzos con adjuntos y revisión de trabajos. [Aulas](docs/AULAS-V092.md).
 - **Biblioteca:** lienzos personales, PDF privados y compartidos, visor y búsqueda documental con permisos.
 - **Tutor documental:** conversaciones por aula, selección de fuentes y citas verificadas. Es distinto del asistente que construye el lienzo.
 - **Aprender:** catálogo de actividades y PDF locales, progreso y tutor de práctica.
-- **Encuestas y pretest:** en Administración, los administradores con verificación en dos pasos pueden publicar preguntas de respuesta libre, selección única o selección múltiple. Un QR abre el formulario sin cuenta y permite una entrega por navegador mientras conserva sus datos del sitio. El administrador que publicó la evaluación puede revisar las entregas, imprimir fichas individuales o descargar un archivo Excel. **Pretest TICs 1** propone diez casos de criterio tecnológico y aprendizaje con Fontex, sin exigir programación. Se carga para revisar y editar antes de publicar; se califica sobre diez con cinco niveles de color y conserva el inicio del cronómetro al recargar. También se mantienen las plantillas universitaria técnica y de Matemática.
+- **Evaluaciones:** en Administración, un administrador con verificación en dos pasos puede publicar encuestas, pretest y postest. Los enlaces y QR funcionan sin cuenta y permiten una entrega por navegador. El panel muestra notas sobre 20, tiempos por pregunta, fichas imprimibles y Excel. Incluye cuatro pares de pruebas de clase modelo y las plantillas TICs, universitaria y de Matemática.
 
 El editor funciona sin IA y permite trabajo local sin cuenta. La sincronización, las aulas y los servicios de IA requieren su configuración y permisos. El funcionamiento local no implica que la aplicación pueda abrirse desde cero sin conexión: no hay instalación PWA ni caché offline completa.
+
+## Clase modelo de Fontex 1.1.0
+
+Abre `#/clase-modelo` para elegir un lienzo interactivo. En Administración → Evaluaciones → Clases modelo, carga el pretest y el postest del mismo tema, revisa las claves y publica cada formulario. Cada prueba tiene seis preguntas y un enlace propio. Incluye el nombre del grupo en el título si haces un ensayo con compañeros y luego trabajas con estudiantes.
+
+| Fase | Minutos | Actividad con el cilindro |
+| --- | ---: | --- |
+| Pretest | 6 | Cada participante responde individualmente y escribe su nombre tal como lo usará en el postest. |
+| Predicción | 3 | Plantea qué pasa con la capacidad si se duplica el radio y se conserva la altura. |
+| Exploración | 6 | Proyecta el lienzo. Cambia el radio de 3 a 6 cm con altura de 10 cm y pide que anoten ambos volúmenes. |
+| Justificación y reto | 7 | Pide explicar el factor 4. Después plantea si un cilindro de radio 4 cm y altura 12 cm puede contener 600 mL. Abre la resolución después de escuchar los procedimientos. |
+| Postest y cierre | 8 | Aplica la versión posterior y compara nota y tiempo con el mismo grupo. |
+
+Los otros temas trabajan raíces de cuadráticas con gráfica y factorización, descuentos sucesivos con una cuadrícula de cien y media frente a mediana mediante un dato extremo. Los compañeros pueden ensayar el flujo como participantes para revisar consignas, QR, cronometraje y presentación. Publica otro par de pruebas para el grupo de alumnos.
+
+- Cada pregunta registra el tiempo con la pestaña visible y suma las visitas posteriores. El nombre se recoge antes de iniciar. La nota se calcula como `20 × aciertos / preguntas calificadas`.
+- El máximo se calcula por pregunta entre las entregas cronometradas de la evaluación. Las bandas abarcan 0–20 %, más de 20–40 %, más de 40–60 %, más de 60–80 % y más de 80–100 %. La ficha y Excel usan esa escala. Usa segundos o minutos para comparar pruebas, porque sus máximos pueden cambiar.
+- En el postest, **Comparar antes y después** empareja entregas por nombre completo único y muestra la nota promedio y la mediana del tiempo total de quienes cuentan con ambas mediciones.
 
 ## Desarrollo local
 

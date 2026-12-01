@@ -13,3 +13,11 @@ const levels = [
 export function assessmentLevel(score: number) {
   return levels.find((level) => score <= level.max) ?? levels[4];
 }
+
+export function gradeOutOfTwenty(correct: number, total: number) {
+  return Math.round(correct * 2000 / total) / 100;
+}
+
+export function gradeLevel(correct: number, total: number) {
+  return assessmentLevel(correct * universityQuestionCount / total);
+}

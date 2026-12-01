@@ -1,6 +1,7 @@
 import type { SheetData } from "write-excel-file/browser";
 import { type AssessmentDetail, assessmentKindLabel } from "./service";
-import { assessmentLevel } from "./assessment-score";
+import { gradeLevel, gradeOutOfTwenty, universityQuestionCount } from "./assessment-score";
+import { summarizeTimes, timeBand, totalDuration } from "./assessment-time";
 
 function textCell(value: string) {
   return { type: String, value, wrap: true, alignVertical: "top" as const };
@@ -11,17 +12,18 @@ export function assessmentWorkbookSheets(
   answers: ReadonlyMap<string, string[]>,
 ) {
   const heading = ["Estudiante", "Fecha de entrega (UTC)",
-    ...(form.graded ? ["Puntaje /10", "Nivel"] : []),
+    ...(form.graded ? ["Nota /20", "Nivel"] : []),
     ...form.questions.map((question, index) => `${index + 1}. ${question.prompt}`),
   ];
+  const scoreMax = form.score_max ?? universityQuestionCount;
   const data: SheetData = [heading.map((label) => ({ ...textCell(label), fontWeight: "bold" }))];
 
   for (const item of form.codes) {
     const values = answers.get(item.code);
     if (!item.student_name || !item.submitted_at || !values) continue;
-    const level = item.score == null ? null : assessmentLevel(item.score);
+    const level = item.score == null ? null : gradeLevel(item.score, scoreMax);
     const grade = item.score != null && level
-      ? [{ type: Number, value: item.score }, {
+      ? [{ type: Number, value: gradeOutOfTwenty(item.score, scoreMax) }, {
         ...textCell(level.label), textColor: level.ink, backgroundColor: level.fill,
       }]
       : [null, null];
@@ -32,12 +34,31 @@ export function assessmentWorkbookSheets(
       ...values.map(textCell),
     ]);
   }
+  const stats = summarizeTimes(form.codes, form.questions.length);
+  const timeData: SheetData = [
+    ["Estudiante", "Tiempo activo total (s)", ...form.questions.map((_, index) => `P${index + 1} (s)`)],
+    ["Máximo por pregunta", null, ...stats.map(({ maximum }) => maximum === null ? null : maximum / 1000)],
+    ["Mediana por pregunta", null, ...stats.map(({ median }) => median === null ? null : median / 1000)],
+  ];
+  for (const item of form.codes) {
+    if (!item.student_name || !item.submitted_at) continue;
+    const total = totalDuration(item.durations_ms);
+    timeData.push([textCell(item.student_name), total === null ? null : total / 1000, ...stats.map(({ maximum }, index) => {
+      const time = item.durations_ms?.[index];
+      const band = timeBand(time, maximum);
+      return time == null || !band ? null : { type: Number, value: time / 1000, backgroundColor: band.fill, textColor: band.ink };
+    })]);
+  }
   return [
     {
       data, sheet: "Respuestas", stickyRowsCount: 1,
       columns: [{ width: 32 }, { width: 26 }, ...(form.graded ? [{ width: 14 }, { width: 20 }] : []),
         ...form.questions.map(() => ({ width: 44 }))],
     },
+    ...(form.kind !== "survey" ? [{
+      sheet: "Tiempos", data: timeData, stickyRowsCount: 1,
+      columns: [{ width: 32 }, { width: 26 }, ...form.questions.map(() => ({ width: 14 }))],
+    }] : []),
     {
       sheet: "Evaluación", columns: [{ width: 24 }, { width: 72 }],
       data: [

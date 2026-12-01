@@ -21,6 +21,8 @@ import { WorkspaceProvider } from "../features/workspace/WorkspaceProvider";
 const LessonPage = lazy(() => import("../features/classrooms/LessonPage").then(m => ({default:m.LessonPage})));
 const GuestClassroomPage = lazy(() => import("../features/classrooms/ClassroomLearning").then(m => ({default:m.GuestClassroomPage})));
 
+const ClassModelPage = lazy(() => import("../features/assessments/ClassModelPage").then(module => ({ default: module.ClassModelPage })));
+
 const StudentAssessmentPage = lazy(() =>
   import("../features/assessments/StudentAssessmentPage").then(module => ({ default: module.StudentAssessmentPage })),
 );
@@ -49,6 +51,7 @@ export function App() {
   const joinRoute = useMatch("/unirse");
   const classroomRoute = useMatch("/aula");
   const sharedRoute = useMatch("/compartido/:token");
+  const modelClassRoute = useMatch("/clase-modelo/:topicId?");
   const assessmentRoute = useMatch("/evaluacion/:token");
   const generalRoute = useMatch("/laboratorio");
   const demoRoute = useMatch("/demo");
@@ -66,6 +69,9 @@ export function App() {
 
   // Existing email/role invitations retain their authenticated acceptance flow.
   const legacyInvitation = new URLSearchParams(location.search).has("invite");
+  if (modelClassRoute) return <Suspense fallback={<p role="status">Abriendo clase modelo…</p>}>
+    <ClassModelPage topicId={modelClassRoute.params.topicId ?? ""} />
+  </Suspense>;
   if (assessmentRoute?.params.token) {
     const token = assessmentRoute.params.token;
     return <Suspense fallback={<div className="page-wrap" role="status">Abriendo formulario…</div>}>

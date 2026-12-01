@@ -457,6 +457,11 @@ export type Database = {
       admin_assessment_answers: { Args: { p_form: string; p_codes: string[] }; Returns: Json };
       admin_delete_assessment: { Args: { p_form: string }; Returns: undefined };
       admin_delete_assessment_question: { Args: { p_form: string; p_position: number }; Returns: undefined };
+      admin_get_class_assessment: { Args: { p_topic: string; p_phase: string }; Returns: Json };
+      submit_timed_browser_assessment: {
+        Args: { p_token: string; p_browser: string; p_name: string; p_question_version: number; p_answers: Json; p_durations_ms: Json };
+        Returns: string;
+      };
       get_browser_assessment: { Args: { p_token: string; p_browser: string }; Returns: Json };
       submit_browser_assessment: {
         Args: { p_token: string; p_browser: string; p_name: string; p_question_version: number; p_answers: Json };
