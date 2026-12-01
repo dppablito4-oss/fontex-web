@@ -1,5 +1,9 @@
 begin;
 
+-- Abort promptly if foreign-key locks cannot be acquired while assessments are active.
+set local lock_timeout = '2s';
+set local statement_timeout = '15s';
+
 -- Pair existing assessments on demand. Existing forms and deliveries are left in place.
 create table fontex_assessments.comparison_pairs (
   posttest_id uuid primary key references fontex_assessments.forms(id) on delete cascade,
