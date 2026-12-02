@@ -1,4 +1,4 @@
-import { BookOpen, LayoutDashboard, PenTool, ArrowUpRight, LogOut } from "lucide-react";
+import { BookOpen, Box, LayoutDashboard, PenTool, ArrowUpRight, LogOut } from "lucide-react";
 import { useState } from "react";
 import { BrandMark } from "./BrandMark";
 import { ThemeToggle } from "../features/theme/ThemeToggle";
@@ -6,11 +6,12 @@ import { useAuth } from "../features/auth/AuthProvider";
 import { useClassroomGuest } from "../features/classrooms/classroom-guest-context";
 import "./product-navigation.css";
 
-type Area = "lienzo" | "aprender" | "espacio";
+type Area = "lienzo" | "aprender" | "espacio" | "geocrochet";
 const areas = [
   { id: "lienzo", href: "#/lienzo", label: "Lienzo", icon: PenTool },
   { id: "aprender", href: "#/demo", label: "Aprender", icon: BookOpen },
   { id: "espacio", href: "#/inicio", label: "Mi espacio", icon: LayoutDashboard },
+  { id: "geocrochet", href: "#/geocrochet", label: "GeoCrochet", icon: Box },
 ] as const;
 export function ProductLinks({ current }: { current?: Area }) {
   const { guest } = useClassroomGuest();

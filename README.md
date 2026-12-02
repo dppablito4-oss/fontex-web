@@ -59,6 +59,7 @@ Se usa `HashRouter`, por lo que las rutas empiezan por `/#/`.
 | --- | --- |
 | `/` | Presentación |
 | `/lienzo` | Editor actual |
+| `/geocrochet` | Taller de geometría y crochet. [Documentación](docs/geocrochet/README.md) |
 | `/laboratorio`, `/fracciones`, `/lienzo-clasico` | Enlaces anteriores que abren el mismo editor |
 | `/compartido/:token` | Lectura pública de un lienzo compartido |
 | `/demo` | Catálogo Aprender; admite `?nivel=inicial`, `primaria`, `secundaria`, `universidad` |

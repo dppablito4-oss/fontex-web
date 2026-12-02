@@ -37,6 +37,8 @@ const TutorPage = lazy(() =>
   })),
 );
 
+const GeoCrochetPage = lazy(() => import("../features/geocrochet/GeoCrochetPage"));
+
 const DemoPage = lazy(() =>
   import("../features/demo/DemoPage").then((module) => ({
     default: module.DemoPage,
@@ -55,6 +57,7 @@ export function App() {
   const assessmentRoute = useMatch("/evaluacion/:token");
   const generalRoute = useMatch("/laboratorio");
   const demoRoute = useMatch("/demo");
+  const geoCrochetRoute = useMatch("/geocrochet");
   const landingRoute = useMatch("/");
   const betaRoute = useMatch("/beta");
   const canvasAlias = useMatch("/lienzo");
@@ -91,6 +94,7 @@ export function App() {
   }
 
   if (generalRoute || canvasAlias || classicRoute || fractionsRoute) return <Suspense fallback={<div>Preparando tu lienzo…</div>}><PrimitiveCanvas /></Suspense>;
+  if (geoCrochetRoute) return <Suspense fallback={<div className="page-wrap" role="status">Preparando GeoCrochet…</div>}><GeoCrochetPage /></Suspense>;
   if (landingRoute) return <LandingPage />;
   if (betaRoute) return <BetaInfoPage />;
 
