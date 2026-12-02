@@ -31,11 +31,12 @@ test("calcula y exporta el cubo de 10 cm dentro de Fontex", async ({ page }, inf
   await expect(page.getByText("600 cm²", { exact: true })).toBeVisible();
   await expect(page.getByText(/1[.\s]?000 cm³/).first()).toBeVisible();
   await expect(page.locator("[data-geocrochet-viewer] canvas")).toBeVisible();
+  const studio = page.getByRole("navigation", { name: "Vistas del sólido" });
+  await studio.getByRole("button", { name: "Desarrollo", exact: true }).click();
   const netFace = page.getByRole("button", { name: /Seleccionar cara/ }).first();
   await netFace.click();
   await expect(netFace).toHaveAttribute("aria-pressed", "true");
 
-  const studio = page.getByRole("navigation", { name: "Herramientas de GeoCrochet" });
   await studio.getByRole("button", { name: "Patrón", exact: true }).click();
   const rows = page.locator(".geocrochet tbody tr");
   await expect(rows).toHaveCount(22);
@@ -58,4 +59,31 @@ test("abre la academia integrada desde la barra de GeoCrochet", async ({ page })
   await page.getByRole("navigation", { name: "Herramientas de GeoCrochet" }).getByRole("button", { name: "Aprender" }).click();
   await expect(page.getByRole("heading", { name: "Academia de crochet" })).toBeVisible();
   await expect(page.locator(".academy svg[role='img']")).toBeVisible();
+});
+
+test("el catálogo y las texturas se editan desde el lienzo", async ({ page }) => {
+  await page.goto("/#/geocrochet");
+  const tools = page.getByRole("navigation", { name: "Herramientas de GeoCrochet" });
+  await tools.getByRole("button", { name: "Sólidos" }).click();
+  const library = page.getByRole("dialog", { name: "Biblioteca de sólidos" });
+  await expect(library.getByRole("textbox", { name: "Buscar un sólido" })).toBeFocused();
+  await library.getByRole("textbox", { name: "Buscar un sólido" }).fill("cilindro");
+  await library.getByRole("button", { name: "Cilindro", exact: true }).click();
+  await expect(library).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Cilindro", exact: true })).toBeVisible();
+
+  await tools.getByRole("button", { name: "Material" }).click();
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  const tile = inspector.getByRole("img", { name: "Vista previa ampliada de los puntos" });
+  await expect(tile).toBeVisible();
+  const wool = await tile.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  await inspector.getByRole("combobox", { name: "Fibra", exact: true }).selectOption("cotton");
+  await expect.poll(() => tile.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())).not.toBe(wool);
+  await inspector.getByRole("slider", { name: "Relieve visual" }).fill("75");
+  await expect(inspector.getByText("75 %")).toBeVisible();
+  await inspector.getByText("Cómo se hace la textura", { exact: true }).click();
+  await expect(inspector.getByText(/mosaico/)).toBeVisible();
+  await inspector.getByRole("button", { name: "Cerrar inspector" }).click();
+  await expect(inspector).toBeHidden();
+  await page.getByRole("combobox", { name: "Modo de visualización" }).selectOption("math");
 });

@@ -11,6 +11,7 @@ export const initialSettings = {
   gauge: { ...defaultGauge, yarn: 'Lana' as typeof defaultGauge.yarn },
   fiber: 'wool' as 'wool' | 'cotton' | 'acrylic',
   color: '#15803d',
+  relief: 65,
   faceColors: {} as Record<string, string>,
   operations: [] as { id: string; value: number; faceId?: string }[],
 }
@@ -82,6 +83,7 @@ export function validateSettings(raw: object): Settings {
     Array.isArray(colors) ||
     !Object.values(colors).every(hex) ||
     (input.color !== undefined && !hex(input.color)) ||
+    (input.relief !== undefined && !valid(input.relief, 0, 100)) ||
     (input.fiber !== undefined &&
       !['wool', 'cotton', 'acrylic'].includes(input.fiber))
   )

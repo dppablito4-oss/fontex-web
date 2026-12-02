@@ -1,6 +1,6 @@
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { Html, Line, OrbitControls } from '@react-three/drei';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Face, Mesh } from '../core/geometry';
@@ -35,6 +35,8 @@ export interface ViewerProps {
   resetKey?: number;
   stitchScale?: number;
   rowScale?: number;
+  zoom?: { factor: number };
+  relief?: number;
 }
 
 const palette = ['#4ade80', '#86efac', '#bbf7d0', '#22c55e', '#6ee7b7', '#a7f3d0'];
@@ -116,7 +118,7 @@ function Patch({ props, face, positions, original, color, edgeIds, textures }: P
         transparent={transparent}
         opacity={transparent ? 0.4 : 1}
         depthWrite={!transparent}
-        {...(mode === 'crochet' && textures ? { ...textures, normalScale: [0.55, 0.55] as [number, number] } : {})}
+        {...(mode === 'crochet' && textures ? { ...textures, normalScale: [props.relief ?? 0.65, props.relief ?? 0.65] as [number, number] } : {})}
       />
     </mesh>
     {(showEdges || selectedEdge) && positions.map((start, index) => {
@@ -181,7 +183,7 @@ function CurvedSkin({ props, textures }: Pick<PatchProps, 'props' | 'textures'>)
         opacity={transparent ? 0.4 : 1}
         depthWrite={!transparent}
         roughness={0.95}
-        {...(mode === 'crochet' && textures ? { ...textures, normalScale: [0.55, 0.55] as [number, number] } : {})}
+        {...(mode === 'crochet' && textures ? { ...textures, normalScale: [props.relief ?? 0.65, props.relief ?? 0.65] as [number, number] } : {})}
       />
     </mesh>
     {showEdges && mode !== 'crochet' && <lineSegments geometry={wire}>
@@ -194,6 +196,19 @@ function CurvedSkin({ props, textures }: Pick<PatchProps, 'props' | 'textures'>)
 function Scene(props: ViewerProps) {
   const { mesh, net, mode = 'math', progress = 1, fiber = 'wool', color, faceColors, faceOrder, assemblySteps, showGrid = true, showAxes, showVertices, showDimensions, light = 1, resetKey = 0 } = props;
   const extent = Math.max(...mesh.dimensions, 0.1);
+  const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
+  const invalidate = useThree(state => state.invalidate);
+  const { zoom } = props;
+  useEffect(() => {
+    const orbit = controls.current;
+    if (!orbit || !zoom) return;
+    const direction = orbit.object.position.clone().sub(orbit.target);
+    const distance = Math.min(orbit.maxDistance, Math.max(orbit.minDistance, direction.length() * zoom.factor));
+    orbit.object.position.copy(orbit.target).add(direction.setLength(distance));
+    orbit.update();
+    invalidate();
+  }, [zoom, invalidate]);
+
   const folding = mode === 'fold' && net?.connected && net.valid && !mesh.curved;
   const transforms = useMemo(() => folding && net ? foldedFaces(mesh, net, progress) : null, [folding, mesh, net, progress]);
   const textures = useMemo(() => mode === 'crochet' ? textileTextures(fiber) : null, [mode, fiber]);
@@ -220,8 +235,8 @@ function Scene(props: ViewerProps) {
   const activeAssemblyEdge = mode === 'assembly' ? currentAssemblySteps?.at(-1)?.edgeIds[0] : undefined;
   const patchProps = activeAssemblyEdge ? { ...props, selectedEdge: activeAssemblyEdge } : props;
   return <>
-    <ambientLight intensity={1.1 * light} />
-    <directionalLight position={[4, 8, 7]} intensity={2.1 * light} color="#ffffff" />
+    <ambientLight intensity={1.35 * light} />
+    <directionalLight position={[4, 8, 7]} intensity={2 * light} color="#ffffff" />
     <directionalLight position={[-5, -1, -4]} intensity={0.8 * light} color="#dcfce7" />
     {showGrid && <gridHelper args={[extent * 4.8, 32, '#71717a', '#52525b']} position={[0, -mesh.dimensions[1] / 2 - extent * 0.24, 0]} />}
     {showAxes && <axesHelper args={[extent * 0.8]} position={centroid.clone().negate()} />}
@@ -239,12 +254,25 @@ function Scene(props: ViewerProps) {
       <span className="viewer-label" style={{ whiteSpace: 'nowrap', color: '#14532d', background: '#ffffffd8', fontSize: 11, borderRadius: 4, padding: '5px 8px' }}>{mesh.dimensions.map(formatCm).join(' × ')}</span>
     </Html>}
     {mode === 'transparent' && <mesh><sphereGeometry args={[Math.min(...mesh.dimensions) * 0.19, 24, 16]} /><meshStandardMaterial color="#dcfce7" roughness={0.95} /></mesh>}
-    <OrbitControls key={resetKey} makeDefault enableDamping minDistance={extent * 0.4} maxDistance={extent * 12} />
+    <OrbitControls ref={controls} key={resetKey} makeDefault enableDamping minDistance={extent * 0.4} maxDistance={extent * 12} />
   </>;
 }
 
 export default function Viewer(props: ViewerProps) {
   const [hasWebGL, setHasWebGL] = useState<boolean>();
+  const [aspect, setAspect] = useState(1);
+  const viewport = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const container = viewport.current;
+    if (!container) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.height > 0) setAspect(entry.contentRect.width / entry.contentRect.height);
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+  // A vertical field of view that also fits the solid horizontally in portrait layouts.
+  const fov = 2 * Math.atan(Math.tan(21 * Math.PI / 180) / Math.max(0.3, Math.min(1, aspect))) * 180 / Math.PI;
   useEffect(() => {
     const probe = window.setTimeout(() => {
       const gl = document.createElement('canvas').getContext('webgl2');
@@ -263,13 +291,14 @@ export default function Viewer(props: ViewerProps) {
   const cameraPosition: [number, number, number] = folding
     ? [distance * (0.12 + previewProgress * 1.55), distance * (0.2 + previewProgress * 1.2), distance * 2.02]
     : [distance * 1.75, distance * 1.4, distance * 2.0];
-  return <div data-geocrochet-viewer className="geometry-viewer" style={{ width: '100%', height: '100%', minHeight: 220, position: 'relative' }}>
+  return <div ref={viewport} data-geocrochet-viewer className="geometry-viewer" style={{ width: '100%', height: '100%', minHeight: 220, position: 'relative' }}>
     {hasWebGL === undefined ? null : hasWebGL ? <Canvas
       key={`${props.mesh.id}-${extent}-${Boolean(folding)}-${props.resetKey ?? 0}`}
       aria-label={`Vista tridimensional de ${props.mesh.name}`}
       gl={{ antialias: true, preserveDrawingBuffer: true, alpha: true }}
       dpr={[1, 1.7]}
-      camera={{ fov: 34, position: cameraPosition, near: extent / 400, far: extent * 60 }}
+      frameloop="demand"
+      camera={{ fov, position: cameraPosition, near: extent / 400, far: extent * 60 }}
       style={{ cursor: 'grab' }}
     >
       <Scene {...props} />
